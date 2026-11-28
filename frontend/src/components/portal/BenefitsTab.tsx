@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertBanner,
   Button,
   Card,
+  CopyButton,
   EmptyState,
   FormField,
   Input,
@@ -14,6 +15,15 @@ import {
 import { authFetch } from '@/lib/auth';
 import { formatAOA } from '@/lib/formatters';
 import type { CatalogOffer, PaymentChannel } from './types';
+
+interface RedemptionItem {
+  id: string;
+  offer_title: string;
+  partner_name: string;
+  voucher_code: string;
+  status: string;
+  redeemed_at: string;
+}
 
 interface BenefitsTabProps {
   offers: CatalogOffer[];
@@ -35,6 +45,22 @@ export default function BenefitsTab({
   const [checkoutOffer, setCheckoutOffer] = useState<CatalogOffer | null>(null);
   const [payMethod, setPayMethod] = useState<PaymentChannel>('MULTICAIXA_EXPRESS');
   const [payPhone, setPayPhone] = useState('');
+  const [vouchers, setVouchers] = useState<RedemptionItem[]>([]);
+
+  const loadRedemptions = async () => {
+    try {
+      const res = await authFetch('/benefits/redemptions/');
+      if (!res.ok) return;
+      const data = await res.json();
+      setVouchers(Array.isArray(data) ? data : data.results || []);
+    } catch {
+      // Offline fallback: keep existing vouchers list.
+    }
+  };
+
+  useEffect(() => {
+    loadRedemptions();
+  }, []);
 
   const handleRedeemFreeOffer = async (offer: CatalogOffer) => {
     setRedeemingId(offer.id);
@@ -51,6 +77,7 @@ export default function BenefitsTab({
       setBenefitNotice(
         `Voucher ${redeemData.voucher_code} emitido para ${offer.partner_name} (${offer.title}).`
       );
+      loadRedemptions();
     } catch (err: any) {
       setBenefitError(err.message || 'Falha ao processar vantagem.');
     } finally {
@@ -208,7 +235,7 @@ export default function BenefitsTab({
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-stone-900 truncate">{offer.partner_name}</p>
                   <p className="text-[11px] text-stone-600 truncate">
-                    {offer.title} · {offer.partner_discount}
+                    {offer.title} · {offer.discount_label || offer.partner_discount}
                   </p>
                 </div>
                 {blockedOnlinePay ? (
@@ -231,6 +258,31 @@ export default function BenefitsTab({
             );
           })}
         </ul>
+      )}
+
+      {vouchers.length > 0 && (
+        <div className="border-t border-stone-100 pt-3 space-y-2">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-stone-600">
+            Os Meus Vouchers Emitidos ({vouchers.length})
+          </h3>
+          <ul className="space-y-1.5">
+            {vouchers.slice(0, 5).map((v) => (
+              <li
+                key={v.id}
+                className="rounded-xl bg-stone-50 border border-stone-200 px-3 py-2 flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-stone-900 truncate">{v.partner_name}</p>
+                  <p className="text-[11px] text-stone-500 truncate">{v.offer_title}</p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <code className="text-xs font-mono font-bold text-teal-800">{v.voucher_code}</code>
+                  <CopyButton value={v.voucher_code} label="Copiar" copiedLabel="Copiado" size="sm" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </Card>
   );

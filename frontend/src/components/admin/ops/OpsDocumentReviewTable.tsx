@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { Button, DataTable, Input, StatusBadge, type DataTableColumn } from '@/components/ui';
+import { openProtectedDocument } from '@/lib/auth';
 import type { OnboardingDocumentItem } from '../types';
 
 interface OpsDocumentReviewTableProps {
@@ -14,6 +15,7 @@ interface OpsDocumentReviewTableProps {
     decision: 'APPROVED' | 'REJECTED',
     notes: string
   ) => Promise<void>;
+  onOpenError?: (message: string) => void;
 }
 
 /** Backoffice review queue for legal onboarding documents submitted by institutions. */
@@ -22,8 +24,17 @@ export default function OpsDocumentReviewTable({
   busyId,
   loadingDocs = false,
   onReviewDocument,
+  onOpenError,
 }: OpsDocumentReviewTableProps) {
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+
+  const handleOpenDocument = (doc: OnboardingDocumentItem) => {
+    const targetPath = doc.download_path || doc.file;
+    if (!targetPath) return;
+    openProtectedDocument(targetPath).catch((err) => {
+      onOpenError?.(err instanceof Error ? err.message : 'Erro ao abrir documento.');
+    });
+  };
 
   const docColumns: DataTableColumn<OnboardingDocumentItem>[] = [
     {
@@ -33,16 +44,15 @@ export default function OpsDocumentReviewTable({
       render: (doc) => (
         <div>
           <span className="font-semibold text-stone-900 block">{doc.doc_type_label}</span>
-          {doc.file && (
-            <a
-              href={doc.file}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 underline"
+          {(doc.download_path || doc.file) && (
+            <button
+              type="button"
+              onClick={() => handleOpenDocument(doc)}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 underline hover:text-teal-900"
             >
-              <span>Abrir Ficheiro</span>
+              <span>Abrir Ficheiro{doc.file_name ? ` (${doc.file_name})` : ''}</span>
               <ExternalLink className="h-3 w-3" aria-hidden="true" />
-            </a>
+            </button>
           )}
         </div>
       ),

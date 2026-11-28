@@ -13,11 +13,14 @@ from apps.core.permissions import (
 )
 from apps.directory.models import AcademicUser
 from apps.tenants.models import School
+from apps.tenants.services.audit import record_audit_log
 from .models import UserProfile
 from .serializers import (
     ActivateAcademicAccountSerializer,
     AdminUserProfileSerializer,
     LoginSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
     RegisterSecretarySerializer,
     build_user_payload,
     issue_jwt_pair_for_user,
@@ -56,6 +59,39 @@ class ActivateAcademicAccountAPIView(APIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         return Response(issue_jwt_pair_for_user(user), status=status.HTTP_201_CREATED)
+
+
+class PasswordResetRequestAPIView(APIView):
+    """Envia instruções de redefinição de palavra-passe por e-mail sem expor se a conta existe."""
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(
+            {
+                'message': (
+                    'Se existir uma conta ativa associada a este e-mail, '
+                    'enviámos as instruções para redefinir a sua palavra-passe.'
+                )
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetConfirmAPIView(APIView):
+    """Confirma o token de redefinição e atualiza a palavra-passe do utilizador."""
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(
+            {'message': 'Palavra-passe atualizada com sucesso. Já pode iniciar sessão.'},
+            status=status.HTTP_200_OK,
+        )
 
 
 class MeAPIView(APIView):
@@ -111,7 +147,7 @@ class SyncKeycloakAPIView(APIView):
             for academic_user in users:
                 synced.append(service.sync_academic_user(academic_user))
             return Response({
-                'school': school.domain,
+                'school': school.domain or school.effective_site_host,
                 'realm': service.realm,
                 'synced_count': len(synced),
                 'sandbox': service.is_sandbox,
@@ -129,3 +165,19 @@ class AdminUserProfileViewSet(viewsets.ModelViewSet):
     http_method_names = ['get', 'patch', 'head', 'options']
     filterset_fields = ['role', 'school']
     search_fields = ['user__email', 'user__username', 'user__first_name', 'user__last_name', 'school__name']
+
+    def perform_update(self, serializer):
+        profile = serializer.save()
+        record_audit_log(
+            actor=self.request.user,
+            school=profile.school,
+            action='USER_PROFILE_UPDATED',
+            target_type='UserProfile',
+            target_id=str(profile.id),
+            summary=f"Perfil de {profile.user.email or profile.user.username} atualizado ({profile.role}).",
+            metadata={
+                'role': profile.role,
+                'school_id': str(profile.school_id) if profile.school_id else None,
+                'is_active': profile.user.is_active,
+            },
+        )

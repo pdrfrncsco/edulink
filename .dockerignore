@@ -22,5 +22,6 @@ build
 .idea
 *.sqlite3
 media/
+private_storage/
 staticfiles/
 docs/

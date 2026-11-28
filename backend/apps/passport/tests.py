@@ -59,6 +59,30 @@ class GlobalVerifiersTests(TestCase):
         self.assertEqual(pub_res.json()['email_domain_pattern'], '*@ista.edu.ao')
         self.assertEqual(pub_res.json()['active_students'], 1)
 
+        # Exportação de pacote ZIP com dossier.json, resumo HTML e documentos anexados
+        import io
+        import tempfile
+        import zipfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        from apps.tenants.models import OnboardingDocument
+
+        with tempfile.TemporaryDirectory() as tmp_dir, override_settings(PRIVATE_STORAGE_ROOT=tmp_dir):
+            OnboardingDocument.objects.create(
+                school=self.school,
+                doc_type=OnboardingDocument.DocumentType.ALVARA_MED_MESCTI,
+                file=SimpleUploadedFile('decreto_ista.pdf', b'%PDF-1.4\n%%EOF'),
+                status=OnboardingDocument.ReviewStatus.APPROVED,
+            )
+            zip_res = self.client.get(f'/api/v1/passport/verifiers/{app_id}/export-packet/')
+            self.assertEqual(zip_res.status_code, 200)
+            self.assertEqual(zip_res['Content-Type'], 'application/zip')
+            with zipfile.ZipFile(io.BytesIO(zip_res.content), 'r') as zf:
+                names = zf.namelist()
+                self.assertIn('dossier.json', names)
+                self.assertIn('resumo_acreditacao.html', names)
+                self.assertTrue(any(n.startswith('documentos/alvara_med_mescti_') for n in names))
+
 
 class Sprint2PassportVerifyBrandingDomainNullTests(TestCase):
     """Testes Sprint 2: verificação pública do Passaporte Digital com identidade visual, APD e domain=None."""
@@ -98,6 +122,7 @@ class Sprint2PassportVerifyBrandingDomainNullTests(TestCase):
         body = res.json()
         self.assertTrue(body['is_valid'])
         info = body['student_info']
+        self.assertNotIn('bi_or_student_id', info)
         self.assertEqual(info['school_primary_color'], '#0EA5E9')
         self.assertEqual(info['school_logo_url'], 'https://cdn.edulink.ao/logos/esperanca.png')
         self.assertEqual(info['institution_type'], School.InstitutionType.MED_K12)

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import {
+  AlertBanner,
   Button,
   Card,
   ConfirmModal,
@@ -11,17 +12,22 @@ import {
 } from '@/components/ui';
 import CsvImportPanel from './CsvImportPanel';
 import DirectoryToolbar from './directory/DirectoryToolbar';
+import PromoteYearModal from './directory/PromoteYearModal';
+import SingleUserFormModal from './directory/SingleUserFormModal';
+import { buildWhatsAppHref } from '@/lib/formatters';
 import { type AcademicUser, apiJson, type FeedbackState } from './types';
 
 interface DirectoryTabProps {
   schoolId: string;
+  officialDomain?: string | null;
   onFeedback: (fb: FeedbackState | null) => void;
   onDirectoryUpdated: () => void;
 }
 
-/** Academic directory CSV importer and enrollment lifecycle panel with suspension confirmation. */
+/** Academic directory CSV/Excel importer and enrollment lifecycle panel with suspension confirmation. */
 export default function DirectoryTab({
   schoolId,
+  officialDomain,
   onFeedback,
   onDirectoryUpdated,
 }: DirectoryTabProps) {
@@ -30,6 +36,8 @@ export default function DirectoryTab({
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(Boolean(schoolId));
   const [confirmSuspendUser, setConfirmSuspendUser] = useState<AcademicUser | null>(null);
+  const [addUserOpen, setAddUserOpen] = useState(false);
+  const [promoteYearOpen, setPromoteYearOpen] = useState(false);
 
   const loadUsers = async () => {
     if (!schoolId) {
@@ -117,6 +125,37 @@ export default function DirectoryTab({
     }
   };
 
+  const hasLegacyDemoEmails = Boolean(
+    officialDomain &&
+      users.some((u) => !u.institutional_email.toLowerCase().endsWith(`@${officialDomain.toLowerCase()}`))
+  );
+
+  const handleMigrateDomainEmails = async () => {
+    if (!schoolId) return;
+    setLoading(true);
+    onFeedback(null);
+    try {
+      const res = await apiJson<{ domain: string; migrated_count: number }>(
+        '/directory/users/migrate-domain/',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ school_id: schoolId }),
+        }
+      );
+      onFeedback({
+        type: 'success',
+        message: `${res.migrated_count} endereço(s) convertido(s) para o domínio oficial @${res.domain}.`,
+      });
+      await loadUsers();
+      onDirectoryUpdated();
+    } catch (err: any) {
+      onFeedback({ type: 'error', message: err.message });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const columns: DataTableColumn<AcademicUser>[] = [
     {
       key: 'name',
@@ -190,6 +229,21 @@ export default function DirectoryTab({
           >
             Convidar
           </Button>
+          {buildWhatsAppHref(u.phone) && (
+            <a
+              href={
+                buildWhatsAppHref(
+                  u.phone,
+                  `Olá ${u.full_name}, a sua conta académica (${u.institutional_email}) está pronta na EduLink. Aceda ao Portal PWA e clique em "Ativar Conta" com o BI/Processo ${u.bi_or_student_id}.`
+                ) || '#'
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition"
+            >
+              WhatsApp
+            </a>
+          )}
         </div>
       ),
     },
@@ -220,7 +274,29 @@ export default function DirectoryTab({
             loadUsers();
           }}
           onSendBulkInvites={handleBulkActivationInvites}
+          onOpenAddUser={() => setAddUserOpen(true)}
+          onOpenPromoteYear={() => setPromoteYearOpen(true)}
         />
+
+        {hasLegacyDemoEmails && officialDomain && (
+          <AlertBanner
+            tone="info"
+            action={
+              <Button
+                type="button"
+                size="sm"
+                loading={loading}
+                onClick={handleMigrateDomainEmails}
+              >
+                Converter para @{officialDomain}
+              </Button>
+            }
+          >
+            Existem contas importadas durante a demonstração que ainda utilizam o domínio provisório.
+            Converta-as para o domínio definitivo <code>@{officialDomain}</code> antes de provisionar no
+            Google Workspace / Microsoft 365.
+          </AlertBanner>
+        )}
 
         <DataTable
           columns={columns}
@@ -234,9 +310,31 @@ export default function DirectoryTab({
               ? 'Nenhum utilizador encontrado para esta escola'
               : 'Selecione uma escola primeiro'
           }
-          emptyDescription="Importe um ficheiro CSV acima para criar estudantes e docentes."
+          emptyDescription="Importe uma folha Excel (.xlsx) ou CSV acima ou clique em Adicionar Pessoa."
         />
       </Card>
+
+      <SingleUserFormModal
+        open={addUserOpen}
+        schoolId={schoolId}
+        onClose={() => setAddUserOpen(false)}
+        onFeedback={onFeedback}
+        onCreated={async () => {
+          await loadUsers();
+          onDirectoryUpdated();
+        }}
+      />
+
+      <PromoteYearModal
+        open={promoteYearOpen}
+        schoolId={schoolId}
+        onClose={() => setPromoteYearOpen(false)}
+        onFeedback={onFeedback}
+        onPromoted={async () => {
+          await loadUsers();
+          onDirectoryUpdated();
+        }}
+      />
 
       <ConfirmModal
         open={Boolean(confirmSuspendUser)}

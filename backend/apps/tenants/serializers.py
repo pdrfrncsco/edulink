@@ -1,10 +1,14 @@
+from pathlib import Path
+
 from django.utils.text import slugify
 from rest_framework import serializers
 
 from .models import (
     RESERVED_PREVIEW_SLUGS,
     CloudIntegration,
+    DemoLead,
     OnboardingDocument,
+    PlatformAuditLog,
     School,
     domain_validator,
 )
@@ -15,6 +19,8 @@ class OnboardingDocumentSerializer(serializers.ModelSerializer):
 
     doc_type_label = serializers.CharField(source='get_doc_type_display', read_only=True)
     status_label = serializers.CharField(source='get_status_display', read_only=True)
+    file_name = serializers.SerializerMethodField()
+    download_path = serializers.SerializerMethodField()
 
     class Meta:
         model = OnboardingDocument
@@ -24,6 +30,8 @@ class OnboardingDocumentSerializer(serializers.ModelSerializer):
             'doc_type',
             'doc_type_label',
             'file',
+            'file_name',
+            'download_path',
             'status',
             'status_label',
             'review_notes',
@@ -35,6 +43,8 @@ class OnboardingDocumentSerializer(serializers.ModelSerializer):
         read_only_fields = [
             'id',
             'school',
+            'file_name',
+            'download_path',
             'status',
             'review_notes',
             'verified_at',
@@ -42,6 +52,21 @@ class OnboardingDocumentSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
+
+    def get_file_name(self, obj) -> str:
+        return Path(obj.file.name).name if obj.file else ''
+
+    def get_download_path(self, obj) -> str:
+        if not obj.id or not obj.school_id:
+            return ''
+        return f'/tenants/{obj.school_id}/documents/{obj.id}/download/'
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        download_path = self.get_download_path(instance)
+        # Never expose raw filesystem or unauthenticated /media/ paths for private legal documents.
+        data['file'] = f'/api/v1{download_path}' if download_path else ''
+        return data
 
     def validate_file(self, value):
         max_size_bytes = 10 * 1024 * 1024  # 10 MB
@@ -108,10 +133,11 @@ class SchoolSerializer(serializers.ModelSerializer):
     onboarding_documents = OnboardingDocumentSerializer(many=True, read_only=True)
     documents_uploaded_count = serializers.SerializerMethodField()
     documents_approved_count = serializers.SerializerMethodField()
+    accreditation_readiness = serializers.SerializerMethodField()
 
     class Meta:
         model = School
-        fields = '__all__'
+        exclude = ['logo_file']
 
     def get_total_students(self, obj):
         return obj.academic_users.filter(role='STUDENT').count()
@@ -131,6 +157,11 @@ class SchoolSerializer(serializers.ModelSerializer):
             for doc in obj.onboarding_documents.all()
             if doc.status == OnboardingDocument.ReviewStatus.APPROVED
         )
+
+    def get_accreditation_readiness(self, obj):
+        from .services.readiness import compute_accreditation_readiness
+
+        return compute_accreditation_readiness(obj)
 
 
 class SchoolOnboardSerializer(serializers.ModelSerializer):
@@ -229,3 +260,43 @@ class CloudIntegrationSerializer(serializers.ModelSerializer):
         if credentials_payload:
             instance.set_credentials(credentials_payload)
         return super().update(instance, validated_data)
+
+
+class DemoLeadPublicSerializer(serializers.ModelSerializer):
+    """Captura pública de pedidos de demonstração na Landing Page EduLink."""
+
+    class Meta:
+        model = DemoLead
+        fields = ['id', 'director_name', 'school_name', 'phone', 'email', 'province', 'source', 'created_at']
+        read_only_fields = ['id', 'created_at']
+
+
+class DemoLeadSerializer(serializers.ModelSerializer):
+    """Gestão comercial dos pedidos de demonstração no Backoffice /ops."""
+
+    status_label = serializers.CharField(source='get_status_display', read_only=True)
+
+    class Meta:
+        model = DemoLead
+        fields = '__all__'
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+
+class PlatformAuditLogSerializer(serializers.ModelSerializer):
+    """Serializer read-only para o trilho de auditoria operacional do /ops."""
+
+    class Meta:
+        model = PlatformAuditLog
+        fields = [
+            'id',
+            'actor_email',
+            'school',
+            'school_name',
+            'action',
+            'target_type',
+            'target_id',
+            'summary',
+            'metadata',
+            'created_at',
+        ]
+        read_only_fields = fields

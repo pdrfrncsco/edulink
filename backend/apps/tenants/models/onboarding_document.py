@@ -1,11 +1,22 @@
 from pathlib import Path
 
 from django.conf import settings
+from django.core.files.storage import FileSystemStorage
 from django.core.validators import FileExtensionValidator
 from django.db import models
 
 from apps.core.models import TimeStampedModel, UUIDModel
 from .school import School
+
+
+def get_private_document_storage() -> FileSystemStorage:
+    """Armazenamento privado fora de MEDIA_ROOT para documentos legais (Alvará, NIF, BI)."""
+    root = getattr(settings, 'PRIVATE_STORAGE_ROOT', None) or (Path(settings.BASE_DIR) / 'private_storage')
+    Path(root).mkdir(parents=True, exist_ok=True)
+    return FileSystemStorage(location=str(root))
+
+
+get_private_document_storage.__module__ = 'apps.tenants.models'
 
 
 def onboarding_document_upload_path(instance: 'OnboardingDocument', filename: str) -> str:
@@ -47,6 +58,7 @@ class OnboardingDocument(UUIDModel, TimeStampedModel):
         verbose_name='Tipo de Documento'
     )
     file = models.FileField(
+        storage=get_private_document_storage,
         upload_to=onboarding_document_upload_path,
         validators=[FileExtensionValidator(allowed_extensions=['pdf', 'png', 'jpg', 'jpeg'])],
         verbose_name='Ficheiro Digitalizado (PDF/Imagem)'

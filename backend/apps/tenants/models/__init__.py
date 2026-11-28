@@ -1,5 +1,11 @@
+from .audit_log import PlatformAuditLog
 from .cloud_integration import CloudCredentialDecryptionError, CloudIntegration
-from .onboarding_document import OnboardingDocument, onboarding_document_upload_path
+from .demo_lead import DemoLead
+from .onboarding_document import (
+    OnboardingDocument,
+    get_private_document_storage,
+    onboarding_document_upload_path,
+)
 from .school import School
 from .validators import (
     RESERVED_PREVIEW_SLUGS,
@@ -13,8 +19,10 @@ __all__ = [
     'nif_validator',
     'domain_validator',
     'hex_color_validator',
+    'get_private_document_storage',
     'onboarding_document_upload_path',
     'CloudCredentialDecryptionError',
+    'DemoLead',
     'School',
     'OnboardingDocument',
     'CloudIntegration',

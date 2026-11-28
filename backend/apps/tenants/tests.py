@@ -1,6 +1,8 @@
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
 
+from apps.accounts.models import UserProfile
 from apps.tenants.models import School
 
 
@@ -98,7 +100,7 @@ class Sprint2OnboardingPipelineDomainNullTests(TestCase):
         admin_client = APIClient()
         admin_client.force_authenticate(user=self.platform_admin)
 
-        with override_settings(MEDIA_ROOT=self._media_tmp):
+        with override_settings(PRIVATE_STORAGE_ROOT=self._media_tmp, MEDIA_ROOT=self._media_tmp):
             pdf = SimpleUploadedFile(
                 'alvara.pdf',
                 b'%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF',
@@ -110,7 +112,38 @@ class Sprint2OnboardingPipelineDomainNullTests(TestCase):
                 format='multipart',
             )
         self.assertEqual(up_res.status_code, 201)
-        doc_id = up_res.json()['id']
+        doc_data = up_res.json()
+        doc_id = doc_data['id']
+        self.assertNotIn('/media/', doc_data['file'])
+        self.assertTrue(doc_data['download_path'].endswith(f'/documents/{doc_id}/download/'))
+
+        # Download privado exige autenticação e pertence à escola
+        with override_settings(PRIVATE_STORAGE_ROOT=self._media_tmp):
+            anon = APIClient()
+            self.assertEqual(
+                anon.get(f'/api/v1/tenants/{self.school.id}/documents/{doc_id}/download/').status_code,
+                401,
+            )
+            other_school = School.objects.create(
+                name='Outra Escola Isolada',
+                nif='5409988111',
+                alvara_med_mescti='Alvará 901/2026',
+                contact_email='sec@outra.edulink.ao',
+            )
+            other_sec = get_user_model().objects.create_user(username='sec_other_doc', password='Password123!')
+            UserProfile.objects.create(user=other_sec, role=UserProfile.Role.SCHOOL_SECRETARY, school=other_school)
+            other_client = APIClient()
+            other_client.force_authenticate(user=other_sec)
+            self.assertEqual(
+                other_client.get(f'/api/v1/tenants/{self.school.id}/documents/{doc_id}/download/').status_code,
+                403,
+            )
+
+            dl_res = sec_client.get(f'/api/v1/tenants/{self.school.id}/documents/{doc_id}/download/')
+            self.assertEqual(dl_res.status_code, 200)
+            self.assertEqual(dl_res['X-Content-Type-Options'], 'nosniff')
+            self.assertEqual(dl_res['Cache-Control'], 'private, no-store')
+            self.assertIn(b'%PDF-1.4', b''.join(dl_res.streaming_content))
 
         # Secretaria não pode aprovar o próprio documento (403)
         self.assertEqual(
@@ -206,4 +239,215 @@ class Sprint2OnboardingPipelineDomainNullTests(TestCase):
         admin_client.force_authenticate(user=self.platform_admin)
         bp_res = admin_client.post(f'/api/v1/domains/configs/{config.id}/generate-blueprint/')
         self.assertEqual(bp_res.status_code, 400)
+
+    def test_secretary_cannot_move_records_across_tenants_via_patch(self):
+        from django.contrib.auth import get_user_model
+        from rest_framework.test import APIClient
+        from apps.accounts.models import UserProfile
+        from apps.directory.models import AcademicUser
+        from apps.tenants.models import CloudIntegration
+
+        other_school = School.objects.create(
+            name='Escola Alvo IDOR',
+            nif='5401122334',
+            alvara_med_mescti='Alvará 810/2026',
+            contact_email='sec@alvo.edulink.ao',
+        )
+        student = AcademicUser.objects.create(
+            school=self.school,
+            full_name='Pedro Teste',
+            role=AcademicUser.Role.STUDENT,
+            institutional_email='pedro.teste@colegio-demo-piloto.edulink.ao',
+            bi_or_student_id='00112233LA900',
+        )
+        ci = CloudIntegration(school=self.school, provider=CloudIntegration.Provider.GOOGLE)
+        ci.set_credentials({'sandbox': True})
+        ci.save()
+
+        sec_client = APIClient()
+        sec_client.force_authenticate(user=self.secretary)
+
+        patch_user = sec_client.patch(
+            f'/api/v1/directory/users/{student.id}/',
+            {'school': str(other_school.id)},
+            format='json',
+        )
+        self.assertEqual(patch_user.status_code, 403)
+        student.refresh_from_db()
+        self.assertEqual(student.school_id, self.school.id)
+
+        patch_ci = sec_client.patch(
+            f'/api/v1/tenants/integrations/{ci.id}/',
+            {'school': str(other_school.id)},
+            format='json',
+        )
+        self.assertEqual(patch_ci.status_code, 403)
+        ci.refresh_from_db()
+        self.assertEqual(ci.school_id, self.school.id)
+
+        # Secretaria também não pode matricular aluno da escola A noutra escola ou vice-versa
+        other_student = AcademicUser.objects.create(
+            school=other_school,
+            full_name='Outro Aluno',
+            role=AcademicUser.Role.STUDENT,
+            institutional_email='outro@alvo.edulink.ao',
+            bi_or_student_id='00112233LA901',
+        )
+        enr_res = sec_client.post(
+            '/api/v1/directory/enrollments/',
+            {
+                'user': str(other_student.id),
+                'school': str(self.school.id),
+                'academic_year': '2026/2027',
+                'grade_class': '10ª A',
+            },
+            format='json',
+        )
+        self.assertEqual(enr_res.status_code, 400)
+
+    def test_demo_lead_public_create_and_admin_only_listing(self):
+        anon = APIClient()
+        create_res = anon.post(
+            '/api/v1/tenants/demo-leads/',
+            {
+                'director_name': 'Diretor João Manuel',
+                'school_name': 'Colégio Horizonte',
+                'phone': '+244 923 444 555',
+                'province': 'Luanda',
+                'status': 'CONVERTED',  # deve ser ignorado pelo serializer público
+            },
+            format='json',
+        )
+        self.assertEqual(create_res.status_code, 201)
+        lead_id = create_res.json()['id']
+
+        # Anónimo e secretaria não podem listar pedidos comerciais
+        self.assertEqual(anon.get('/api/v1/tenants/demo-leads/').status_code, 401)
+        sec_client = APIClient()
+        sec_client.force_authenticate(user=self.secretary)
+        self.assertEqual(sec_client.get('/api/v1/tenants/demo-leads/').status_code, 403)
+
+        admin_client = APIClient()
+        admin_client.force_authenticate(user=self.platform_admin)
+        list_res = admin_client.get('/api/v1/tenants/demo-leads/')
+        self.assertEqual(list_res.status_code, 200)
+        results = list_res.json()['results']
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]['status'], 'NEW')
+
+        patch_res = admin_client.patch(
+            f'/api/v1/tenants/demo-leads/{lead_id}/',
+            {'status': 'DEMO_SCHEDULED'},
+            format='json',
+        )
+        self.assertEqual(patch_res.status_code, 200)
+        self.assertEqual(patch_res.json()['status'], 'DEMO_SCHEDULED')
+
+    def test_accreditation_readiness_rules_for_demo_med_and_mescti(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        from apps.tenants.models import OnboardingDocument
+
+        admin_client = APIClient()
+        admin_client.force_authenticate(user=self.platform_admin)
+
+        # 1. Escola demo (domain=None) sem documentos não está pronta para submissão externa
+        res_demo = admin_client.get(f'/api/v1/tenants/schools/{self.school.id}/')
+        self.assertEqual(res_demo.status_code, 200)
+        r_demo = res_demo.json()['accreditation_readiness']
+        self.assertTrue(r_demo['is_demo_only'])
+        self.assertFalse(r_demo['providers']['google_workspace']['ready'])
+        self.assertFalse(r_demo['providers']['canva_education']['ready'])
+
+        # 2. Após atribuir domínio .edu.ao, diretor externo, DNS APPROVED e 4 docs APPROVED -> MED K12 fica pronto
+        self.school.domain = 'piloto-med.edu.ao'
+        self.school.director_external_email = 'diretor@gmail.com'
+        self.school.dns_status = School.SetupStage.APPROVED
+        self.school.save()
+
+        with override_settings(PRIVATE_STORAGE_ROOT=self._media_tmp):
+            for doc_type in (
+                OnboardingDocument.DocumentType.ALVARA_MED_MESCTI,
+                OnboardingDocument.DocumentType.NIF_CARD,
+                OnboardingDocument.DocumentType.DIRECTOR_BI,
+                OnboardingDocument.DocumentType.TECHNICAL_MANDATE,
+            ):
+                OnboardingDocument.objects.create(
+                    school=self.school,
+                    doc_type=doc_type,
+                    file=SimpleUploadedFile(f'{doc_type.lower()}.pdf', b'%PDF-1.4\n%%EOF'),
+                    status=OnboardingDocument.ReviewStatus.APPROVED,
+                )
+
+        res_ready = admin_client.get(f'/api/v1/tenants/schools/{self.school.id}/')
+        r_ready = res_ready.json()['accreditation_readiness']
+        self.assertFalse(r_ready['is_demo_only'])
+        self.assertTrue(r_ready['providers']['domain_and_docs']['ready'])
+        self.assertTrue(r_ready['providers']['google_workspace']['ready'])
+        self.assertTrue(r_ready['providers']['microsoft_365']['ready'])
+        self.assertTrue(r_ready['providers']['canva_education']['ready'])
+        self.assertTrue(r_ready['providers']['canva_education']['eligible_free'])
+
+        # 3. Instituição MESCTI_HIGHER_ED não é elegível para Canva Educação gratuito
+        self.school.institution_type = School.InstitutionType.MESCTI_HIGHER_ED
+        self.school.save()
+        res_mescti = admin_client.get(f'/api/v1/tenants/schools/{self.school.id}/')
+        canva_mescti = res_mescti.json()['accreditation_readiness']['providers']['canva_education']
+        self.assertFalse(canva_mescti['eligible_free'])
+        self.assertFalse(canva_mescti['ready'])
+
+    def test_school_direct_logo_upload_validation_and_public_delivery(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+
+        sec_client = APIClient()
+        sec_client.force_authenticate(user=self.secretary)
+        anon_client = APIClient()
+
+        with override_settings(MEDIA_ROOT=self._media_tmp):
+            # Rejeita falso PNG / SVG
+            bad_res = sec_client.post(
+                f'/api/v1/tenants/{self.school.id}/logo/',
+                {'logo': SimpleUploadedFile('xss.svg', b'<svg><script>alert(1)</script></svg>')},
+                format='multipart',
+            )
+            self.assertEqual(bad_res.status_code, 400)
+
+            png_bytes = (
+                b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01'
+                b'\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x00IEND\xaeB`\x82'
+            )
+            up_res = sec_client.post(
+                f'/api/v1/tenants/{self.school.id}/logo/',
+                {'logo': SimpleUploadedFile('emblema.png', png_bytes, content_type='image/png')},
+                format='multipart',
+            )
+            self.assertEqual(up_res.status_code, 200)
+            logo_url = up_res.json()['logo_url']
+            self.assertTrue(logo_url.startswith(f'/api/v1/tenants/{self.school.id}/logo/'))
+
+            get_res = anon_client.get(logo_url)
+            self.assertEqual(get_res.status_code, 200)
+            self.assertEqual(get_res['X-Content-Type-Options'], 'nosniff')
+            self.assertEqual(b''.join(get_res.streaming_content), png_bytes)
+
+    def test_audit_log_captures_ops_actions_and_blocks_non_admins(self):
+        sec_client = APIClient()
+        sec_client.force_authenticate(user=self.secretary)
+        self.assertEqual(sec_client.get('/api/v1/tenants/audit-logs/').status_code, 403)
+
+        admin_client = APIClient()
+        admin_client.force_authenticate(user=self.platform_admin)
+        admin_client.post(f'/api/v1/tenants/schools/{self.school.id}/toggle_active/')
+        admin_client.patch(
+            f'/api/v1/tenants/schools/{self.school.id}/',
+            {'enable_erp_sync': True},
+            format='json',
+        )
+
+        logs_res = admin_client.get(f'/api/v1/tenants/audit-logs/?school={self.school.id}')
+        self.assertEqual(logs_res.status_code, 200)
+        actions = [item['action'] for item in logs_res.json()['results']]
+        self.assertIn('SCHOOL_STATUS_TOGGLED', actions)
+        self.assertIn('SCHOOL_PIPELINE_UPDATED', actions)
 

@@ -33,6 +33,8 @@ export interface School {
   canva_status?: SetupStage;
   documents_uploaded_count?: number;
   documents_approved_count?: number;
+  onboarding_documents?: OnboardingDocumentItem[];
+  accreditation_readiness?: AccreditationReadiness;
   enable_erp_sync?: boolean;
   enable_benefits_club?: boolean;
   enable_online_payments?: boolean;
@@ -41,15 +43,64 @@ export interface School {
   active_integrations?: string[];
 }
 
+export interface AccreditationProviderCheck {
+  ready: boolean;
+  eligible_free?: boolean;
+  summary: string;
+  missing: string[];
+}
+
+export interface AccreditationReadiness {
+  is_demo_only: boolean;
+  site_privacy_url: string;
+  apd_compliant: boolean;
+  providers: {
+    domain_and_docs: AccreditationProviderCheck;
+    google_workspace: AccreditationProviderCheck;
+    microsoft_365: AccreditationProviderCheck;
+    canva_education: AccreditationProviderCheck;
+  };
+}
+
 export interface OnboardingDocumentItem {
   id: string;
   school: string;
   doc_type: 'ALVARA_MED_MESCTI' | 'NIF_CARD' | 'DIRECTOR_BI' | 'TECHNICAL_MANDATE' | 'APD_DOSSIER';
   doc_type_label: string;
   file: string;
+  file_name?: string;
+  download_path?: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   status_label: string;
   review_notes: string;
   verified_at: string | null;
+  created_at: string;
+}
+
+export type DemoLeadStatus = 'NEW' | 'CONTACTED' | 'DEMO_SCHEDULED' | 'CONVERTED' | 'ARCHIVED';
+
+export interface DemoLeadItem {
+  id: string;
+  director_name: string;
+  school_name: string;
+  phone: string;
+  email: string;
+  province: string;
+  source: string;
+  status: DemoLeadStatus;
+  status_label?: string;
+  notes: string;
+  created_at: string;
+}
+
+export interface AuditLogItem {
+  id: string;
+  actor_email: string;
+  school: string | null;
+  school_name: string;
+  action: string;
+  target_type: string;
+  target_id: string;
+  summary: string;
   created_at: string;
 }

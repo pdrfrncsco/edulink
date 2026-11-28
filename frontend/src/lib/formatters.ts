@@ -42,6 +42,17 @@ export function slugifySchool(input: string, fallback = 'colegio-horizonte'): st
 }
 
 /**
+ * Builds a sanitized `wa.me` share URL for Angolan numbers (auto-prefixing `244` on 9-digit mobiles).
+ */
+export function buildWhatsAppHref(phone?: string | null, message = ''): string | null {
+  const digits = (phone || '').replace(/\D/g, '');
+  if (!digits || digits.length < 7) return null;
+  const international = digits.length === 9 && digits.startsWith('9') ? `244${digits}` : digits;
+  const qs = message ? `?text=${encodeURIComponent(message)}` : '';
+  return `https://wa.me/${international}${qs}`;
+}
+
+/**
  * Computes an accessible dark/light foreground color (`#1C1917` or `#FFFFFF`)
  * from a hex background color using WCAG relative luminance.
  */

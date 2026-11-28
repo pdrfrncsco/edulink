@@ -57,6 +57,8 @@ export default function AdminSectionContent({
           activeSchool={activeSchool}
           isPlatformAdmin={isOpsMode}
           onNavigate={onNavigate}
+          onFeedback={onFeedback}
+          onSchoolUpdated={() => onLoadSchools(selectedSchoolId)}
         />
       );
     case 'platform_ops':
@@ -85,6 +87,7 @@ export default function AdminSectionContent({
       return (
         <DirectoryTab
           schoolId={selectedSchoolId}
+          officialDomain={activeSchool?.domain}
           onFeedback={onFeedback}
           onDirectoryUpdated={() => onLoadSchools(selectedSchoolId)}
         />

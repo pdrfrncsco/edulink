@@ -49,6 +49,8 @@ class KwanzaPaymentSerializer(serializers.ModelSerializer):
     invoice_id = serializers.UUIDField(source='agt_invoice.id', read_only=True)
     invoice_number = serializers.CharField(source='agt_invoice.invoice_number', read_only=True)
     sandbox_confirm_allowed = serializers.SerializerMethodField()
+    has_transfer_proof = serializers.SerializerMethodField()
+    transfer_proof_path = serializers.SerializerMethodField()
 
     class Meta:
         model = KwanzaPayment
@@ -71,6 +73,9 @@ class KwanzaPaymentSerializer(serializers.ModelSerializer):
             'customer_nif',
             'description',
             'gateway_transaction_id',
+            'iban_proof_note',
+            'has_transfer_proof',
+            'transfer_proof_path',
             'confirmed_at',
             'invoice_id',
             'invoice_number',
@@ -84,10 +89,21 @@ class KwanzaPaymentSerializer(serializers.ModelSerializer):
             'status',
             'status_label',
             'gateway_transaction_id',
+            'iban_proof_note',
+            'has_transfer_proof',
+            'transfer_proof_path',
             'confirmed_at',
             'sandbox_confirm_allowed',
             'created_at',
         ]
+
+    def get_has_transfer_proof(self, obj) -> bool:
+        return bool(obj.transfer_proof)
+
+    def get_transfer_proof_path(self, obj) -> str:
+        if not obj.id or not obj.transfer_proof:
+            return ''
+        return f'/billing/payments/{obj.id}/transfer-proof/'
 
     def get_sandbox_confirm_allowed(self, obj) -> bool:
         sandbox_enabled = bool(getattr(settings, 'KWANZA_SANDBOX_ENABLED', False))

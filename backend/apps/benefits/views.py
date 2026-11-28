@@ -1,4 +1,6 @@
 import secrets
+from decimal import Decimal
+from django.utils import timezone
 from rest_framework import generics, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
@@ -106,6 +108,16 @@ class BenefitRedeemAPIView(APIView):
         else:
             if not request.user or not request.user.is_authenticated:
                 return Response({'detail': 'Autenticação necessária para resgatar benefício.'}, status=status.HTTP_401_UNAUTHORIZED)
+            if offer.price_aoa > Decimal('0.00'):
+                return Response(
+                    {
+                        'detail': (
+                            'Esta oferta é paga em Kwanzas. Conclua primeiro o pagamento via '
+                            'Multicaixa Express ou KWiK para gerar o seu voucher.'
+                        )
+                    },
+                    status=status.HTTP_402_PAYMENT_REQUIRED,
+                )
             profile = get_user_profile(request.user)
             if not profile or not profile.academic_user_id:
                 raise PermissionDenied('Apenas titulares académicos (Estudantes/Docentes) podem resgatar benefícios.')
@@ -156,3 +168,84 @@ class BenefitRedemptionViewSet(viewsets.ReadOnlyModelViewSet):
         if profile.school_id:
             return qs.filter(school_id=profile.school_id)
         return qs.none()
+
+
+def _authenticate_partner_api_key(request) -> BenefitPartner | None:
+    raw_key = request.META.get('HTTP_X_PARTNER_API_KEY', '').strip()
+    if not raw_key:
+        return None
+    for partner in BenefitPartner.objects.filter(is_active=True).exclude(partner_api_key_hash=''):
+        if partner.verify_api_key(raw_key):
+            return partner
+    return None
+
+
+class PartnerPOSPortalAPIView(APIView):
+    """Sessão POS autenticada por `X-Partner-Api-Key` para balcões locais (/parceiro)."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        partner = _authenticate_partner_api_key(request)
+        if not partner:
+            return Response({'detail': 'API Key de parceiro inválida ou ausente.'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        offers = BenefitOffer.objects.filter(partner=partner, is_active=True)
+        recent = BenefitRedemption.objects.select_related('offer', 'partner', 'user', 'school').filter(
+            partner=partner
+        )[:15]
+        return Response({
+            'partner': BenefitPartnerSerializer(partner).data,
+            'offers': BenefitOfferSerializer(offers, many=True).data,
+            'recent_redemptions': BenefitRedemptionSerializer(recent, many=True).data,
+        })
+
+
+class PartnerPOSVoucherVerifyAPIView(APIView):
+    """Valida e marca uso único em loja física de um voucher EDULINK-XXXX emitido no Portal."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        partner = _authenticate_partner_api_key(request)
+        if not partner:
+            return Response({'detail': 'API Key de parceiro inválida ou ausente.'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        voucher_code = (request.data.get('voucher_code') or '').strip().upper()
+        if not voucher_code:
+            return Response({'detail': 'Indique o código do voucher.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        redemption = BenefitRedemption.objects.select_related(
+            'offer', 'partner', 'user', 'school'
+        ).filter(voucher_code=voucher_code, partner=partner).first()
+        if not redemption:
+            return Response(
+                {'detail': 'Voucher não encontrado para este parceiro.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if not redemption.user.is_active or not redemption.school.is_active:
+            return Response(
+                {'detail': 'Titular académico ou instituição inativa.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        latest = redemption.user.enrollments.order_by('-created_at').first()
+        if latest and latest.status == Enrollment.Status.SUSPENDED:
+            return Response(
+                {'detail': 'Matrícula suspensa: voucher bloqueado.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if redemption.redeemed_in_store_at is not None:
+            return Response(
+                {'detail': 'Este voucher já foi utilizado anteriormente em loja.'},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        redemption.redeemed_in_store_at = timezone.now()
+        redemption.save(update_fields=['redeemed_in_store_at'])
+        return Response(
+            {'valid': True, 'redemption': BenefitRedemptionSerializer(redemption).data},
+            status=status.HTTP_200_OK,
+        )

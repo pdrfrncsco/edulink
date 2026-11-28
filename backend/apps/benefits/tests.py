@@ -83,6 +83,11 @@ class BenefitsClubTests(TestCase):
             title='Crédito Equipamento Docente',
             price_aoa=Decimal('0.00'),
         )
+        self.offer_paid = BenefitOffer.objects.create(
+            partner=self.partner_books,
+            title='Kit Manuais Premium',
+            price_aoa=Decimal('15000.00'),
+        )
 
     def test_catalog_filters_by_academic_role(self):
         student_client = APIClient()
@@ -145,6 +150,16 @@ class BenefitsClubTests(TestCase):
         )
         self.assertEqual(blocked_online.status_code, 403)
 
+    def test_paid_offer_cannot_be_redeemed_without_payment(self):
+        student_client = APIClient()
+        student_client.force_authenticate(user=self.student_login)
+        res = student_client.post(
+            '/api/v1/benefits/redeem/',
+            {'offer_id': str(self.offer_paid.id)},
+            format='json',
+        )
+        self.assertEqual(res.status_code, 402)
+
     def test_only_platform_admin_can_manage_global_partners_offers_and_pos_keys(self):
         sec_user = get_user_model().objects.create_user(username='sec_ben', password='Password123!')
         UserProfile.objects.create(user=sec_user, role=UserProfile.Role.SCHOOL_SECRETARY, school=self.school)
@@ -190,3 +205,37 @@ class BenefitsClubTests(TestCase):
         rot_res = admin_client.post(f'/api/v1/benefits/partners/{new_pid}/rotate-api-key/')
         self.assertEqual(rot_res.status_code, 200)
         self.assertTrue(rot_res.json()['api_key'].startswith('edulink_partner_'))
+
+    def test_partner_pos_portal_and_single_use_voucher_validation(self):
+        student_client = APIClient()
+        student_client.force_authenticate(user=self.student_login)
+        redeem_res = student_client.post(
+            '/api/v1/benefits/redeem/',
+            {'offer_id': str(self.offer_free.id)},
+            format='json',
+        )
+        voucher = redeem_res.json()['voucher_code']
+
+        anon = APIClient()
+        self.assertEqual(anon.get('/api/v1/benefits/pos/partner/').status_code, 401)
+        pos_session = anon.get('/api/v1/benefits/pos/partner/', HTTP_X_PARTNER_API_KEY=self.partner_key)
+        self.assertEqual(pos_session.status_code, 200)
+        self.assertEqual(pos_session.json()['partner']['name'], self.partner_books.name)
+
+        # Primeira validação em loja funciona; segunda devolve 409 Conflict
+        val_res = anon.post(
+            '/api/v1/benefits/pos/validate-voucher/',
+            {'voucher_code': voucher},
+            format='json',
+            HTTP_X_PARTNER_API_KEY=self.partner_key,
+        )
+        self.assertEqual(val_res.status_code, 200)
+        self.assertIsNotNone(val_res.json()['redemption']['redeemed_in_store_at'])
+
+        dup_res = anon.post(
+            '/api/v1/benefits/pos/validate-voucher/',
+            {'voucher_code': voucher},
+            format='json',
+            HTTP_X_PARTNER_API_KEY=self.partner_key,
+        )
+        self.assertEqual(dup_res.status_code, 409)

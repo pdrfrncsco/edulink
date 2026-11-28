@@ -37,6 +37,7 @@ class ParentalConsentSerializer(serializers.ModelSerializer):
     school_name = serializers.ReadOnlyField(source='school.name')
     student_name = serializers.ReadOnlyField(source='student.full_name')
     student_email = serializers.ReadOnlyField(source='student.institutional_email')
+    student_phone = serializers.ReadOnlyField(source='student.phone')
 
     class Meta:
         model = ParentalConsent
@@ -47,6 +48,7 @@ class ParentalConsentSerializer(serializers.ModelSerializer):
             'student',
             'student_name',
             'student_email',
+            'student_phone',
             'guardian_full_name',
             'guardian_bi',
             'guardian_relationship',
@@ -62,6 +64,15 @@ class ParentalConsentSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
         read_only_fields = ['consent_token', 'status', 'signed_at', 'revoked_at']
+
+    def validate(self, attrs):
+        school = attrs.get('school') or (self.instance.school if self.instance else None)
+        student = attrs.get('student') or (self.instance.student if self.instance else None)
+        if school and student and str(student.school_id) != str(school.id):
+            raise serializers.ValidationError({
+                'student': 'O estudante selecionado pertence a outra instituição de ensino.'
+            })
+        return attrs
 
 
 class SignParentalConsentSerializer(serializers.Serializer):

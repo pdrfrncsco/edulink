@@ -136,6 +136,12 @@ class BenefitRedemption(UUIDModel, TimeStampedModel):
         verbose_name='Método de Validação',
     )
     voucher_code = models.CharField(max_length=40, unique=True, verbose_name='Código do Voucher')
+    payment_reference = models.CharField(
+        max_length=40,
+        blank=True,
+        db_index=True,
+        verbose_name='Referência de Pagamento (AOA)',
+    )
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
@@ -143,6 +149,11 @@ class BenefitRedemption(UUIDModel, TimeStampedModel):
         verbose_name='Estado',
     )
     redeemed_at = models.DateTimeField(auto_now_add=True, verbose_name='Resgatado em')
+    redeemed_in_store_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name='Validado na Loja em',
+    )
 
     class Meta:
         verbose_name = 'Resgate de Benefício'

@@ -16,12 +16,19 @@ def track_enrollment_status_change(sender, instance, **kwargs):
         instance._previous_status = None
 
 
+REVOKED_STATUSES = {
+    Enrollment.Status.SUSPENDED,
+    Enrollment.Status.TRANSFERRED,
+    Enrollment.Status.GRADUATED,
+}
+
+
 @receiver(post_save, sender=Enrollment)
 def handle_enrollment_lifecycle(sender, instance, created, **kwargs):
     """
     Sincroniza o ciclo de vida da matrícula com a nuvem:
-    - Transição para SUSPENDED -> revoga acessos Google/Microsoft e desativa QR Code.
-    - Transição de SUSPENDED para ACTIVE -> reativa conta local e re-sincroniza na nuvem.
+    - Transição para SUSPENDED / TRANSFERRED / GRADUATED -> revoga acessos e invalida QR Code.
+    - Reativação para ACTIVE -> reativa conta local e re-sincroniza na nuvem.
     """
     previous_status = getattr(instance, '_previous_status', None)
     if previous_status == instance.status:
@@ -29,13 +36,13 @@ def handle_enrollment_lifecycle(sender, instance, created, **kwargs):
 
     from apps.provisioning.tasks import revoke_user_cloud_access_task, sync_user_to_cloud_task
 
-    if instance.status == Enrollment.Status.SUSPENDED:
+    if instance.status in REVOKED_STATUSES:
         revoke_user_cloud_access_task.delay(
             user_id=str(instance.user_id),
             school_id=str(instance.school_id),
-            reason='Matrícula suspensa administrativamente ou por inadimplência.',
+            reason=f'Matrícula alterada para {instance.get_status_display()}.',
         )
-    elif previous_status == Enrollment.Status.SUSPENDED and instance.status == Enrollment.Status.ACTIVE:
+    elif previous_status in REVOKED_STATUSES and instance.status == Enrollment.Status.ACTIVE:
         if not instance.user.is_active:
             instance.user.is_active = True
             instance.user.save(update_fields=['is_active'])

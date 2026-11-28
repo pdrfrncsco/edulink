@@ -72,6 +72,16 @@ class TenantScopedMixin:
             return qs.none()
         return qs.filter(**{self.tenant_lookup_field: profile.school_id})
 
+    def _validate_tenant_target(self, profile, target_obj) -> None:
+        if target_obj is None:
+            return
+        if self.tenant_serializer_field == 'school':
+            if str(target_obj.id) != str(profile.school_id):
+                raise PermissionDenied('Não tem permissão para operar registos noutra escola.')
+        elif self.tenant_serializer_field == 'domain_config':
+            if str(target_obj.school_id) != str(profile.school_id):
+                raise PermissionDenied('Não tem permissão para operar registos DNS noutra escola.')
+
     def perform_create(self, serializer):
         user = self.request.user
         if is_platform_admin(user):
@@ -82,13 +92,26 @@ class TenantScopedMixin:
             raise PermissionDenied('A sua conta de secretaria ainda não está associada a nenhuma escola.')
 
         provided = serializer.validated_data.get(self.tenant_serializer_field)
+        self._validate_tenant_target(profile, provided)
         if self.tenant_serializer_field == 'school':
-            if provided and str(provided.id) != str(profile.school_id):
-                raise PermissionDenied('Não tem permissão para criar registos noutra escola.')
+            serializer.save(school=profile.school)
+        else:
+            serializer.save()
+
+    def perform_update(self, serializer):
+        user = self.request.user
+        if is_platform_admin(user):
+            serializer.save()
+            return
+        profile = get_user_profile(user)
+        if not profile or not profile.school_id:
+            raise PermissionDenied('A sua conta de secretaria ainda não está associada a nenhuma escola.')
+
+        provided = serializer.validated_data.get(self.tenant_serializer_field)
+        self._validate_tenant_target(profile, provided)
+        if self.tenant_serializer_field == 'school':
             serializer.save(school=profile.school)
         elif self.tenant_serializer_field == 'domain_config':
-            if provided and str(provided.school_id) != str(profile.school_id):
-                raise PermissionDenied('Não tem permissão para criar registos DNS noutra escola.')
-            serializer.save()
+            serializer.save(domain_config=serializer.instance.domain_config)
         else:
             serializer.save()

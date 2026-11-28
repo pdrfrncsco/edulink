@@ -57,8 +57,12 @@ export default function middleware(req: NextRequest) {
   const hostname = getNormalizedHost(req);
   const { pathname } = req.nextUrl;
 
-  // 1. Rotas públicas explícitas (/verify e /consent) funcionam em qualquer host
-  if (pathname.startsWith('/verify') || pathname.startsWith('/consent')) {
+  // 1. Rotas públicas explícitas (/verify, /consent e /parceiro) funcionam em qualquer host
+  if (
+    pathname.startsWith('/verify') ||
+    pathname.startsWith('/consent') ||
+    pathname.startsWith('/parceiro')
+  ) {
     return NextResponse.next();
   }
 

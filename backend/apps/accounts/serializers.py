@@ -1,9 +1,14 @@
 from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
 from django.db import transaction
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import UserProfile
+from apps.core.notifications import _public_base_url, send_password_reset_email
 from apps.core.permissions import get_user_profile
 from apps.directory.models import AcademicUser
 
@@ -241,3 +246,73 @@ class AdminUserProfileSerializer(serializers.ModelSerializer):
             instance.user.save(update_fields=['is_active'])
 
         return super().update(instance, validated_data)
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    """Solicita redefinição de palavra-passe sem enumerar contas existentes."""
+
+    email = serializers.EmailField()
+    next_path = serializers.ChoiceField(
+        choices=['/admin', '/portal', '/ops'],
+        required=False,
+        default='/portal',
+    )
+
+    def save(self):
+        identifier = self.validated_data['email'].strip().lower()
+        next_path = self.validated_data.get('next_path') or '/portal'
+
+        user = (
+            User.objects.filter(email__iexact=identifier, is_active=True).first()
+            or User.objects.filter(username__iexact=identifier, is_active=True).first()
+        )
+        delivery_email = identifier
+
+        if not user:
+            profile = (
+                UserProfile.objects.select_related('user', 'academic_user')
+                .filter(academic_user__personal_email__iexact=identifier, user__is_active=True)
+                .first()
+            )
+            if profile:
+                user = profile.user
+                delivery_email = profile.academic_user.personal_email or profile.user.email
+
+        if not user:
+            return {'dispatched': False}
+
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        token = default_token_generator.make_token(user)
+        reset_url = f"{_public_base_url()}{next_path}?uid={uid}&token={token}"
+        send_password_reset_email(user, reset_url, to_email=delivery_email)
+        return {'dispatched': True}
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    """Valida uid/token Django e define a nova palavra-passe do utilizador."""
+
+    uid = serializers.CharField()
+    token = serializers.CharField()
+    new_password = serializers.CharField(min_length=8, write_only=True)
+
+    def validate(self, attrs):
+        try:
+            user_id = force_str(urlsafe_base64_decode(attrs['uid']))
+            user = User.objects.filter(pk=user_id, is_active=True).first()
+        except (TypeError, ValueError, OverflowError):
+            user = None
+
+        if not user or not default_token_generator.check_token(user, attrs['token']):
+            raise serializers.ValidationError(
+                {'detail': 'Este link de redefinição é inválido ou já expirou. Solicite um novo pedido.'}
+            )
+
+        validate_password(attrs['new_password'], user=user)
+        attrs['user'] = user
+        return attrs
+
+    def save(self):
+        user = self.validated_data['user']
+        user.set_password(self.validated_data['new_password'])
+        user.save(update_fields=['password'])
+        return user

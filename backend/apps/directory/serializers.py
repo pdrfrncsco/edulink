@@ -1,5 +1,7 @@
+from django.db import transaction
 from rest_framework import serializers
 from .models import AcademicUser, Enrollment
+from .services.csv_importer import generate_institutional_email
 
 
 class EnrollmentSerializer(serializers.ModelSerializer):
@@ -23,10 +25,21 @@ class EnrollmentSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
 
+    def validate(self, attrs):
+        user = attrs.get('user') or (self.instance.user if self.instance else None)
+        school = attrs.get('school') or (self.instance.school if self.instance else None)
+        if user and school and str(user.school_id) != str(school.id):
+            raise serializers.ValidationError({
+                'user': 'O utilizador académico selecionado pertence a outra instituição de ensino.'
+            })
+        return attrs
+
 
 class AcademicUserSerializer(serializers.ModelSerializer):
     school_name = serializers.ReadOnlyField(source='school.name')
     active_enrollment = serializers.SerializerMethodField()
+    grade_class = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=50)
+    academic_year = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=20)
 
     class Meta:
         model = AcademicUser
@@ -44,9 +57,33 @@ class AcademicUserSerializer(serializers.ModelSerializer):
             'external_ms_id',
             'is_active',
             'active_enrollment',
+            'grade_class',
+            'academic_year',
             'created_at',
         ]
         read_only_fields = ['institutional_email', 'external_google_id', 'external_ms_id']
+
+    @transaction.atomic
+    def create(self, validated_data):
+        grade_class = (validated_data.pop('grade_class', '') or '').strip()
+        academic_year = (validated_data.pop('academic_year', '') or '').strip() or '2026/2027'
+        school = validated_data['school']
+        email_domain = school.domain or school.effective_site_host
+        validated_data['institutional_email'] = generate_institutional_email(
+            validated_data['full_name'],
+            email_domain,
+            school,
+        )
+        academic_user = super().create(validated_data)
+        if grade_class:
+            Enrollment.objects.create(
+                user=academic_user,
+                school=school,
+                academic_year=academic_year,
+                grade_class=grade_class,
+                status=Enrollment.Status.ACTIVE,
+            )
+        return academic_user
 
     def get_active_enrollment(self, obj):
         latest = obj.enrollments.order_by('-created_at').first()

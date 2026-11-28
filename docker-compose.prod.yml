@@ -10,18 +10,38 @@ services:
 
   backend:
     ports: !reset []
+    command: ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120"]
+    volumes: !override
+      - private_storage_data:/app/private_storage
     environment:
       - DEBUG=False
+      - PRIVATE_STORAGE_ROOT=/app/private_storage
 
   celery_worker:
     command: ["celery", "-A", "config", "worker", "-l", "info", "--concurrency=2"]
+    volumes: !override
+      - private_storage_data:/app/private_storage
     environment:
       - DEBUG=False
+      - PRIVATE_STORAGE_ROOT=/app/private_storage
 
   frontend:
     ports: !reset []
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.edulink.ao/api/v1}
+        NEXT_PUBLIC_ROOT_DOMAIN: ${NEXT_PUBLIC_ROOT_DOMAIN:-edulink.ao}
+        NEXT_PUBLIC_KEYCLOAK_ACCOUNT_URL: ${NEXT_PUBLIC_KEYCLOAK_ACCOUNT_URL:-https://sso.edulink.ao/realms/edulink/account}
     command: ["npm", "run", "start"]
     volumes: !reset []
+    environment:
+      - NODE_ENV=production
+      - INTERNAL_API_URL=http://backend:8000/api/v1
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://api.edulink.ao/api/v1}
+      - NEXT_PUBLIC_ROOT_DOMAIN=${NEXT_PUBLIC_ROOT_DOMAIN:-edulink.ao}
+      - NEXT_PUBLIC_KEYCLOAK_ACCOUNT_URL=${NEXT_PUBLIC_KEYCLOAK_ACCOUNT_URL:-https://sso.edulink.ao/realms/edulink/account}
 
   keycloak:
     ports: !reset []

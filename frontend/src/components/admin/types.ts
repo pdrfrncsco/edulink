@@ -1,5 +1,14 @@
 export { API_BASE, apiJson, type FeedbackState } from './contracts/api';
-export type { OnboardingDocumentItem, School, SetupStage } from './contracts/school';
+export type {
+  AccreditationProviderCheck,
+  AccreditationReadiness,
+  AuditLogItem,
+  DemoLeadItem,
+  DemoLeadStatus,
+  OnboardingDocumentItem,
+  School,
+  SetupStage,
+} from './contracts/school';
 export type { CloudIntegration, ProvisioningLog } from './contracts/provisioning';
 export type { AcademicUser } from './contracts/directory';
 export type { DNSRecord, DomainConfig } from './contracts/domains';

@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { AlertBanner, Button, ButtonLink, FormField, Input, Modal, Select } from '@/components/ui';
+import { API_BASE } from '@/lib/auth';
 import { slugifySchool } from '@/lib/formatters';
 import { ADMIN_URL, PROVINCE_LIST, ROOT_DOMAIN, WHATSAPP_NUMBER } from './data';
 
@@ -11,17 +12,20 @@ interface DemoModalProps {
   onClose: () => void;
 }
 
-/** Accessible commercial demo request modal with iOS-zoom-safe form inputs and WhatsApp handoff. */
+/** Accessible commercial demo request modal with backend lead persistence and WhatsApp handoff. */
 export default function DemoModal({ open, initialSchool, onClose }: DemoModalProps) {
   const [demoDirector, setDemoDirector] = useState('');
   const [demoSchool, setDemoSchool] = useState(initialSchool);
   const [demoPhone, setDemoPhone] = useState('');
   const [demoProvince, setDemoProvince] = useState('Luanda');
+  const [submitting, setSubmitting] = useState(false);
+  const [leadSaved, setLeadSaved] = useState(false);
   const [demoSubmitted, setDemoSubmitted] = useState(false);
 
   React.useEffect(() => {
     if (open) {
       setDemoSchool(initialSchool);
+      setLeadSaved(false);
       setDemoSubmitted(false);
     }
   }, [open, initialSchool]);
@@ -33,9 +37,30 @@ export default function DemoModal({ open, initialSchool, onClose }: DemoModalPro
     return `https://wa.me/${WHATSAPP_NUMBER}?text=${text}`;
   }, [demoDirector, demoSchool, demoPhone, demoProvince, initialSchool]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setDemoSubmitted(true);
+    setSubmitting(true);
+    let saved = false;
+    try {
+      const res = await fetch(`${API_BASE}/tenants/demo-leads/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          director_name: demoDirector.trim(),
+          school_name: (demoSchool || initialSchool).trim(),
+          phone: demoPhone.trim(),
+          province: demoProvince,
+          source: 'LANDING_MODAL',
+        }),
+      });
+      saved = res.ok;
+    } catch {
+      saved = false;
+    } finally {
+      setLeadSaved(saved);
+      setSubmitting(false);
+      setDemoSubmitted(true);
+    }
   };
 
   return (
@@ -122,13 +147,16 @@ export default function DemoModal({ open, initialSchool, onClose }: DemoModalPro
             </FormField>
           </div>
 
-          <Button type="submit" size="lg" fullWidth>
-            Continuar para agendamento
+          <Button type="submit" size="lg" fullWidth loading={submitting}>
+            {submitting ? 'A registar pedido...' : 'Continuar para agendamento'}
           </Button>
         </form>
       ) : (
         <div className="space-y-4">
-          <AlertBanner tone="success" title="Pedido pronto para enviar">
+          <AlertBanner
+            tone="success"
+            title={leadSaved ? 'Pedido registado na EduLink' : 'Pedido pronto para enviar'}
+          >
             <p>
               Instituição: <strong>{demoSchool}</strong> ({demoProvince})
             </p>

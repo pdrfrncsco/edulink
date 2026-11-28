@@ -1,10 +1,18 @@
+import uuid
 from decimal import Decimal
+from django.core.validators import FileExtensionValidator
 from django.db import models
 
 from apps.benefits.models import BenefitOffer
 from apps.core.models import TimeStampedModel, UUIDModel
 from apps.directory.models import AcademicUser
-from apps.tenants.models import School
+from apps.tenants.models import School, get_private_document_storage
+
+
+def iban_transfer_proof_upload_path(instance, filename):
+    ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else 'pdf'
+    school_part = str(instance.school_id or 'portal')
+    return f"iban_proofs/{school_part}/{uuid.uuid4().hex}.{ext}"
 
 
 PLAN_CATALOG = {
@@ -161,6 +169,15 @@ class KwanzaPayment(UUIDModel, TimeStampedModel):
     description = models.CharField(max_length=255, verbose_name='Descrição')
     gateway_transaction_id = models.CharField(max_length=120, blank=True, verbose_name='ID Transação Gateway')
     webhook_payload = models.JSONField(default=dict, blank=True, verbose_name='Payload Webhook')
+    transfer_proof = models.FileField(
+        storage=get_private_document_storage,
+        upload_to=iban_transfer_proof_upload_path,
+        validators=[FileExtensionValidator(allowed_extensions=['pdf', 'png', 'jpg', 'jpeg'])],
+        blank=True,
+        null=True,
+        verbose_name='Comprovativo Bancário (IBAN)',
+    )
+    iban_proof_note = models.CharField(max_length=255, blank=True, verbose_name='Nota / Referência Bancária IBAN')
     confirmed_at = models.DateTimeField(null=True, blank=True, verbose_name='Data de Confirmação')
 
     class Meta:

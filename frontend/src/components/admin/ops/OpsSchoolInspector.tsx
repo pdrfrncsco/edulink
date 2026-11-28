@@ -3,6 +3,7 @@
 import React from 'react';
 import { Card } from '@/components/ui';
 import type { OnboardingDocumentItem, School } from '../types';
+import AccreditationReadinessCard from '../onboarding/AccreditationReadinessCard';
 import OpsDocumentReviewTable from './OpsDocumentReviewTable';
 import OpsPipelineFlagsForm, { type OpsPipelinePayload } from './OpsPipelineFlagsForm';
 
@@ -17,6 +18,7 @@ interface OpsSchoolInspectorProps {
     notes: string
   ) => Promise<void>;
   onSavePipeline: (payload: OpsPipelinePayload) => Promise<void>;
+  onOpenDocError?: (message: string) => void;
 }
 
 /** Backoffice document review queue, turnkey domain/accreditation pipeline, and school feature flags. */
@@ -27,6 +29,7 @@ export default function OpsSchoolInspector({
   loadingDocs = false,
   onReviewDocument,
   onSavePipeline,
+  onOpenDocError,
 }: OpsSchoolInspectorProps) {
   return (
     <Card padding="md" className="space-y-5">
@@ -40,11 +43,17 @@ export default function OpsSchoolInspector({
         </p>
       </div>
 
+      <AccreditationReadinessCard
+        readiness={selectedSchool.accreditation_readiness}
+        schoolName={selectedSchool.name}
+      />
+
       <OpsDocumentReviewTable
         documents={documents}
         busyId={busyId}
         loadingDocs={loadingDocs}
         onReviewDocument={onReviewDocument}
+        onOpenError={onOpenDocError}
       />
 
       <OpsPipelineFlagsForm

@@ -38,6 +38,7 @@ def build_institution_dossier(school: School) -> dict:
         'preview_slug': school.preview_slug,
         'effective_site_host': effective_host,
         'official_website': f'https://{effective_host}',
+        'privacy_policy_url': f'https://{effective_host}/privacidade',
         'country': 'AO',
         'province': school.province,
         'municipality': school.municipality,
@@ -194,3 +195,55 @@ class GlobalVerifierApplicationViewSet(TenantScopedMixin, viewsets.ModelViewSet)
         app.save(update_fields=['official_website_url', 'readiness_snapshot', 'status'])
 
         return Response(self.get_serializer(app).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['get'], url_path='export-packet')
+    def export_packet(self, request, pk=None):
+        """Exporta um pacote ZIP oficial (dossier.json + resumo HTML + comprovativos legais)."""
+        import io
+        import json
+        import zipfile
+        from pathlib import Path
+        from django.http import HttpResponse
+        from django.utils.html import escape
+        from django.utils.text import slugify
+
+        app = self.get_object()
+        school = app.school
+        dossier = build_institution_dossier(school)
+
+        summary_html = f"""<!DOCTYPE html>
+<html lang="pt-AO">
+<head><meta charset="utf-8"><title>Dossiê {escape(app.verifier)} — {escape(school.name)}</title></head>
+<body style="font-family:system-ui,sans-serif;max-width:760px;margin:24px auto;padding:24px;color:#1c1917;line-height:1.6;">
+  <h1>Pacote de Acreditação Académica — {escape(app.get_verifier_display())}</h1>
+  <p><strong>Instituição:</strong> {escape(school.name)}</p>
+  <p><strong>NIF:</strong> {escape(school.nif)} &middot; <strong>Alvará MED/MESCTI:</strong> {escape(school.alvara_med_mescti)}</p>
+  <p><strong>Domínio Oficial:</strong> {escape(school.domain or 'Modo demonstração (sem domínio definitivo)')}</p>
+  <p><strong>Website Institucional:</strong> {escape(dossier['official_website'])}</p>
+  <p><strong>Política de Privacidade (APD):</strong> {escape(dossier['privacy_policy_url'])}</p>
+  <p><strong>Processo APD:</strong> {escape(school.apd_dossier_number or 'Pendente')}</p>
+  <p><strong>Estudantes Ativos:</strong> {dossier['active_students']} &middot; <strong>Docentes Ativos:</strong> {dossier['active_teachers']}</p>
+</body>
+</html>"""
+
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr('dossier.json', json.dumps(dossier, ensure_ascii=False, indent=2))
+            zf.writestr('resumo_acreditacao.html', summary_html)
+            for doc in school.onboarding_documents.all():
+                if not doc.file:
+                    continue
+                try:
+                    if doc.file.storage.exists(doc.file.name):
+                        with doc.file.open('rb') as fh:
+                            fname = f"documentos/{doc.doc_type.lower()}_{Path(doc.file.name).name}"
+                            zf.writestr(fname, fh.read())
+                except Exception:
+                    continue
+
+        slug = slugify(school.effective_site_host) or str(school.id)[:8]
+        response = HttpResponse(buf.getvalue(), content_type='application/zip')
+        response['Content-Disposition'] = (
+            f'attachment; filename="pacote-{app.verifier.lower()}-{slug}.zip"'
+        )
+        return response

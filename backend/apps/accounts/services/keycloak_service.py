@@ -100,7 +100,7 @@ class KeycloakAdminService:
             'lastName': last_name,
             'attributes': {
                 'school_id': [str(academic_user.school_id)],
-                'school_domain': [academic_user.school.domain],
+                'school_domain': [academic_user.school.domain or academic_user.school.effective_site_host],
                 'academic_role': [academic_user.role],
                 'bi_or_student_id': [academic_user.bi_or_student_id],
             },

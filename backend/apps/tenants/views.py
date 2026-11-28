@@ -1,4 +1,8 @@
+import mimetypes
+from pathlib import Path
+
 from django.conf import settings
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, status, viewsets
@@ -16,15 +20,19 @@ from apps.core.permissions import (
     get_user_profile,
     is_platform_admin,
 )
-from .models import CloudIntegration, OnboardingDocument, School
+from .models import CloudIntegration, DemoLead, OnboardingDocument, PlatformAuditLog, School
 from .serializers import (
     CloudIntegrationSerializer,
+    DemoLeadPublicSerializer,
+    DemoLeadSerializer,
     OnboardingDocumentReviewSerializer,
     OnboardingDocumentSerializer,
+    PlatformAuditLogSerializer,
     SchoolOnboardSerializer,
     SchoolPublicSerializer,
     SchoolSerializer,
 )
+from .services.audit import record_audit_log
 
 
 def _get_authorized_school_or_403(request, school_id) -> School:
@@ -87,7 +95,25 @@ class SchoolViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         if is_platform_admin(self.request.user):
-            serializer.save()
+            school = serializer.save()
+            record_audit_log(
+                actor=self.request.user,
+                school=school,
+                action='SCHOOL_PIPELINE_UPDATED',
+                target_type='School',
+                target_id=str(school.id),
+                summary=f"Pipeline/flags atualizados para {school.name} (domínio={school.domain or 'demo'}).",
+                metadata={
+                    'domain': school.domain,
+                    'dns_status': school.dns_status,
+                    'google_status': school.google_status,
+                    'microsoft_status': school.microsoft_status,
+                    'canva_status': school.canva_status,
+                    'enable_erp_sync': school.enable_erp_sync,
+                    'enable_benefits_club': school.enable_benefits_club,
+                    'enable_online_payments': school.enable_online_payments,
+                },
+            )
             return
         # Secretarias não podem alterar ativação global, selo APD, pipeline externo nem feature flags
         inst = serializer.instance
@@ -109,6 +135,15 @@ class SchoolViewSet(viewsets.ModelViewSet):
         school = self.get_object()
         school.is_active = not school.is_active
         school.save(update_fields=['is_active', 'updated_at'])
+        record_audit_log(
+            actor=request.user,
+            school=school,
+            action='SCHOOL_STATUS_TOGGLED',
+            target_type='School',
+            target_id=str(school.id),
+            summary=f"Estado da escola {school.name} alterado para {'ativa' if school.is_active else 'inativa'}.",
+            metadata={'is_active': school.is_active},
+        )
         return Response({
             'status': 'updated',
             'is_active': school.is_active,
@@ -265,8 +300,47 @@ class SchoolOnboardingDocumentReviewView(APIView):
             doc.verified_by = None
 
         doc.save()
+        record_audit_log(
+            actor=request.user,
+            school=doc.school,
+            action='DOCUMENT_APPROVED' if new_status == OnboardingDocument.ReviewStatus.APPROVED else 'DOCUMENT_REJECTED',
+            target_type='OnboardingDocument',
+            target_id=str(doc.id),
+            summary=f"{doc.get_doc_type_display()} marcado como {doc.get_status_display()}.",
+            metadata={'doc_type': doc.doc_type, 'review_notes': doc.review_notes},
+        )
         output = OnboardingDocumentSerializer(doc, context={'request': request})
         return Response(output.data, status=status.HTTP_200_OK)
+
+
+class SchoolOnboardingDocumentDownloadView(APIView):
+    """
+    Download autenticado de comprovativos legais (Alvará, NIF, BI do diretor, Mandato)
+    a partir de storage privado, restrito à secretaria proprietária ou PLATFORM_ADMIN.
+    """
+
+    permission_classes = [IsPlatformAdminOrSchoolSecretary]
+
+    def get(self, request, school_id, doc_id):
+        school = _get_authorized_school_or_403(request, school_id)
+        doc = get_object_or_404(OnboardingDocument, id=doc_id, school=school)
+        if not doc.file or not doc.file.storage.exists(doc.file.name):
+            return Response(
+                {'detail': 'Ficheiro documental não encontrado no armazenamento privado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        filename = Path(doc.file.name).name
+        content_type, _ = mimetypes.guess_type(filename)
+        response = FileResponse(
+            doc.file.open('rb'),
+            as_attachment=False,
+            filename=filename,
+            content_type=content_type or 'application/octet-stream',
+        )
+        response['X-Content-Type-Options'] = 'nosniff'
+        response['Cache-Control'] = 'private, no-store'
+        return response
 
 
 class CloudIntegrationViewSet(TenantScopedMixin, viewsets.ModelViewSet):
@@ -314,3 +388,109 @@ class TLSDomainCheckAPIView(APIView):
             })
 
         return Response({'allowed': False, 'domain': raw_domain}, status=status.HTTP_403_FORBIDDEN)
+
+
+class SchoolLogoView(APIView):
+    """
+    Entrega pública segura (GET) e carregamento autenticado (POST/DELETE) do logótipo
+    institucional (.png, .jpg, .jpeg, .webp) para renderização no site escolar e PWA.
+    """
+
+    parser_classes = [MultiPartParser, FormParser]
+
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [AllowAny()]
+        return [IsPlatformAdminOrSchoolSecretary()]
+
+    @staticmethod
+    def _is_valid_image_bytes(uploaded_file) -> bool:
+        pos = uploaded_file.tell() if hasattr(uploaded_file, 'tell') else 0
+        head = uploaded_file.read(16)
+        if hasattr(uploaded_file, 'seek'):
+            uploaded_file.seek(pos)
+        if head.startswith(b'\x89PNG\r\n\x1a\n'):
+            return True
+        if head.startswith(b'\xff\xd8\xff'):
+            return True
+        if head[:4] == b'RIFF' and head[8:12] == b'WEBP':
+            return True
+        return False
+
+    def get(self, request, school_id):
+        school = get_object_or_404(School, id=school_id)
+        if not school.logo_file or not school.logo_file.storage.exists(school.logo_file.name):
+            return Response({'detail': 'Logótipo não encontrado.'}, status=status.HTTP_404_NOT_FOUND)
+
+        filename = Path(school.logo_file.name).name
+        content_type, _ = mimetypes.guess_type(filename)
+        response = FileResponse(
+            school.logo_file.open('rb'),
+            as_attachment=False,
+            filename=filename,
+            content_type=content_type or 'image/png',
+        )
+        response['X-Content-Type-Options'] = 'nosniff'
+        response['Cache-Control'] = 'public, max-age=86400'
+        return response
+
+    def post(self, request, school_id):
+        school = _get_authorized_school_or_403(request, school_id)
+        uploaded = request.FILES.get('logo') or request.FILES.get('file')
+        if not uploaded:
+            return Response({'detail': 'Envie o ficheiro de imagem no campo logo.'}, status=status.HTTP_400_BAD_REQUEST)
+        if uploaded.size > 2 * 1024 * 1024:
+            return Response({'detail': 'O logótipo excede o limite de 2 MB.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        ext = Path(uploaded.name or '').suffix.lower().lstrip('.')
+        if ext not in {'png', 'jpg', 'jpeg', 'webp'} or not self._is_valid_image_bytes(uploaded):
+            return Response(
+                {'detail': 'Formato inválido. Utilize uma imagem PNG, JPG ou WebP válida.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if school.logo_file:
+            school.logo_file.delete(save=False)
+
+        school.logo_file = uploaded
+        school.logo_url = f'/api/v1/tenants/{school.id}/logo/?v={int(timezone.now().timestamp())}'
+        school.save(update_fields=['logo_file', 'logo_url', 'updated_at'])
+        return Response(SchoolSerializer(school, context={'request': request}).data, status=status.HTTP_200_OK)
+
+    def delete(self, request, school_id):
+        school = _get_authorized_school_or_403(request, school_id)
+        if school.logo_file:
+            school.logo_file.delete(save=False)
+            school.logo_file = None
+        school.logo_url = None
+        school.save(update_fields=['logo_file', 'logo_url', 'updated_at'])
+        return Response({'detail': 'Logótipo removido.'}, status=status.HTTP_200_OK)
+
+
+class DemoLeadViewSet(viewsets.ModelViewSet):
+    """
+    Captura pública de pedidos de demonstração comercial (POST AllowAny)
+    e gestão/acompanhamento restrito à equipa EduLink (PLATFORM_ADMIN).
+    """
+
+    queryset = DemoLead.objects.all()
+
+    def get_permissions(self):
+        if self.action == 'create':
+            return [AllowAny()]
+        return [IsPlatformAdmin()]
+
+    def get_serializer_class(self):
+        if self.action == 'create':
+            return DemoLeadPublicSerializer
+        return DemoLeadSerializer
+
+
+class PlatformAuditLogViewSet(viewsets.ReadOnlyModelViewSet):
+    """Histórico imutável de auditoria operacional restrito ao PLATFORM_ADMIN."""
+
+    queryset = PlatformAuditLog.objects.select_related('school', 'actor').all()
+    serializer_class = PlatformAuditLogSerializer
+    permission_classes = [IsPlatformAdmin]
+    filterset_fields = ['school', 'action', 'target_type']
+    search_fields = ['actor_email', 'school_name', 'summary', 'target_id']

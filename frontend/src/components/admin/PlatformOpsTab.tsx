@@ -3,12 +3,17 @@
 import React, { useEffect, useState } from 'react';
 import { Card } from '@/components/ui';
 import { useIsLocalHost } from '@/lib/useIsLocalHost';
+import OpsAuditLogPanel from './ops/OpsAuditLogPanel';
+import OpsDemoLeadsPanel from './ops/OpsDemoLeadsPanel';
 import OpsProfilesTable from './ops/OpsProfilesTable';
 import OpsSchoolInspector from './ops/OpsSchoolInspector';
 import OpsSchoolsTable from './ops/OpsSchoolsTable';
 import {
   AdminUserProfile,
   apiJson,
+  AuditLogItem,
+  DemoLeadItem,
+  DemoLeadStatus,
   FeedbackState,
   OnboardingDocumentItem,
   School,
@@ -25,7 +30,7 @@ interface PlatformOpsTabProps {
   onFeedback: (fb: FeedbackState | null) => void;
 }
 
-/** Platform Operator Backoffice orchestrating schools, RBAC accounts, docs, and flags. */
+/** Platform Operator Backoffice orchestrating schools, RBAC accounts, docs, leads, and flags. */
 export default function PlatformOpsTab({
   schools,
   schoolsLoading = false,
@@ -37,8 +42,12 @@ export default function PlatformOpsTab({
 }: PlatformOpsTabProps) {
   const isLocalHostBrowser = useIsLocalHost();
   const [profiles, setProfiles] = useState<AdminUserProfile[]>([]);
+  const [demoLeads, setDemoLeads] = useState<DemoLeadItem[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [fetchingProfiles, setFetchingProfiles] = useState(true);
+  const [fetchingLeads, setFetchingLeads] = useState(true);
+  const [fetchingAuditLogs, setFetchingAuditLogs] = useState(true);
   const [fetchingDocs, setFetchingDocs] = useState(false);
   const [documents, setDocuments] = useState<OnboardingDocumentItem[]>([]);
 
@@ -58,6 +67,34 @@ export default function PlatformOpsTab({
       });
     } finally {
       setFetchingProfiles(false);
+    }
+  };
+
+  const loadDemoLeads = async () => {
+    setFetchingLeads(true);
+    try {
+      const data = await apiJson<{ results?: DemoLeadItem[] } | DemoLeadItem[]>(
+        '/tenants/demo-leads/'
+      );
+      setDemoLeads(Array.isArray(data) ? data : data.results || []);
+    } catch {
+      setDemoLeads([]);
+    } finally {
+      setFetchingLeads(false);
+    }
+  };
+
+  const loadAuditLogs = async () => {
+    setFetchingAuditLogs(true);
+    try {
+      const data = await apiJson<{ results?: AuditLogItem[] } | AuditLogItem[]>(
+        '/tenants/audit-logs/'
+      );
+      setAuditLogs(Array.isArray(data) ? data : data.results || []);
+    } catch {
+      setAuditLogs([]);
+    } finally {
+      setFetchingAuditLogs(false);
     }
   };
 
@@ -82,6 +119,8 @@ export default function PlatformOpsTab({
 
   useEffect(() => {
     loadProfiles();
+    loadDemoLeads();
+    loadAuditLogs();
   }, []);
 
   useEffect(() => {
@@ -193,6 +232,27 @@ export default function PlatformOpsTab({
     }
   };
 
+  const handleUpdateLeadStatus = async (lead: DemoLeadItem, status: DemoLeadStatus) => {
+    setBusyId(lead.id);
+    onFeedback(null);
+    try {
+      await apiJson(`/tenants/demo-leads/${lead.id}/`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      onFeedback({
+        type: 'success',
+        message: `Estado comercial de ${lead.school_name} atualizado.`,
+      });
+      await loadDemoLeads();
+    } catch (err: any) {
+      onFeedback({ type: 'error', message: err.message });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const activeSchoolsCount = schools.filter((s) => s.is_active).length;
 
   return (
@@ -249,8 +309,23 @@ export default function PlatformOpsTab({
           loadingDocs={fetchingDocs}
           onReviewDocument={handleReviewDocument}
           onSavePipeline={handleSaveSchoolPipeline}
+          onOpenDocError={(message) => onFeedback({ type: 'error', message })}
         />
       )}
+
+      <OpsDemoLeadsPanel
+        leads={demoLeads}
+        busyId={busyId}
+        loading={fetchingLeads}
+        onRefresh={loadDemoLeads}
+        onUpdateStatus={handleUpdateLeadStatus}
+      />
+
+      <OpsAuditLogPanel
+        logs={auditLogs}
+        loading={fetchingAuditLogs}
+        onRefresh={loadAuditLogs}
+      />
     </div>
   );
 }

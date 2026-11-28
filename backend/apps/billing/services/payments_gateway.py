@@ -8,6 +8,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.benefits.models import BenefitRedemption
 from apps.billing.models import (
     AGTInvoice,
     KwanzaPayment,
@@ -103,6 +104,22 @@ def confirm_kwanza_payment(
             sub.starts_at = now
             sub.expires_at = now + timedelta(days=duration)
             sub.save(update_fields=['status', 'starts_at', 'expires_at', 'updated_at'])
+
+        if locked_payment.benefit_offer_id and locked_payment.academic_user_id:
+            offer = locked_payment.benefit_offer
+            academic_user = locked_payment.academic_user
+            BenefitRedemption.objects.get_or_create(
+                payment_reference=locked_payment.reference,
+                defaults={
+                    'offer': offer,
+                    'partner': offer.partner,
+                    'user': academic_user,
+                    'school': academic_user.school,
+                    'verification_method': BenefitRedemption.VerificationMethod.PORTAL_ONLINE,
+                    'voucher_code': f"EDULINK-{secrets.token_hex(4).upper()}",
+                    'status': BenefitRedemption.Status.VALIDATED,
+                },
+            )
 
     invoice = issue_agt_invoice(locked_payment)
     return locked_payment, invoice

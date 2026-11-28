@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import { Button, Card, DataTable, FormField, Select, StatusBadge, type DataTableColumn } from '@/components/ui';
+import { authFetch } from '@/lib/auth';
+import { downloadBlob } from '@/lib/downloads';
 import { apiJson, type FeedbackState, type GlobalVerifierApp } from './types';
 
 interface GlobalVerifiersPanelProps {
@@ -66,6 +68,25 @@ export default function GlobalVerifiersPanel({
     }
   };
 
+  const handleExportZip = async (app: GlobalVerifierApp) => {
+    onSetLoading(true);
+    onFeedback(null);
+    try {
+      const res = await authFetch(`/passport/verifiers/${app.id}/export-packet/`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'Não foi possível exportar o pacote ZIP.');
+      }
+      const blob = await res.blob();
+      downloadBlob(blob, `pacote-${app.verifier.toLowerCase()}.zip`);
+      onFeedback({ type: 'success', message: `Pacote ZIP de ${app.verifier} exportado.` });
+    } catch (err: any) {
+      onFeedback({ type: 'error', message: err.message });
+    } finally {
+      onSetLoading(false);
+    }
+  };
+
   const columns: DataTableColumn<GlobalVerifierApp>[] = [
     {
       key: 'verifier',
@@ -101,15 +122,26 @@ export default function GlobalVerifiersPanel({
       key: 'action',
       header: 'Ação',
       render: (v) => (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={loading}
-          onClick={() => handlePrepareVerifier(v.id)}
-        >
-          Reavaliar
-        </Button>
+        <div className="flex flex-wrap gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loading}
+            onClick={() => handlePrepareVerifier(v.id)}
+          >
+            Reavaliar
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loading}
+            onClick={() => handleExportZip(v)}
+          >
+            Exportar ZIP
+          </Button>
+        </div>
       ),
     },
   ];

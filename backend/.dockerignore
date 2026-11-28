@@ -11,6 +11,7 @@ __pycache__
 .env
 .env.*
 media/
+private_storage/
 staticfiles/
 docs/
 site/

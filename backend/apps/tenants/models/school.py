@@ -1,7 +1,9 @@
 import re
+import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils.text import slugify
 
@@ -12,6 +14,11 @@ from .validators import (
     hex_color_validator,
     nif_validator,
 )
+
+
+def school_logo_upload_path(instance, filename):
+    ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else 'png'
+    return f"school_logos/{instance.id}/{uuid.uuid4().hex}.{ext}"
 
 
 class School(UUIDModel, TimeStampedModel):
@@ -77,10 +84,18 @@ class School(UUIDModel, TimeStampedModel):
         verbose_name='Cor Primária (Hex)',
         help_text='Cor base para o site institucional e cartão digital do aluno'
     )
-    logo_url = models.URLField(
+    logo_url = models.CharField(
+        max_length=500,
         blank=True,
         null=True,
         verbose_name='URL do Logotipo'
+    )
+    logo_file = models.FileField(
+        upload_to=school_logo_upload_path,
+        validators=[FileExtensionValidator(allowed_extensions=['png', 'jpg', 'jpeg', 'webp'])],
+        blank=True,
+        null=True,
+        verbose_name='Ficheiro do Logotipo'
     )
     is_active = models.BooleanField(
         default=True,

@@ -14,3 +14,5 @@ openpyxl>=3.1.5
 python-decouple>=3.8
 google-api-python-client>=2.150.0
 google-auth>=2.35.0
+gunicorn>=23.0.0
+whitenoise>=6.8.0

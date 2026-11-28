@@ -25,12 +25,13 @@ class ComplianceAPITests(TestCase):
         sec = get_user_model().objects.create_user(username='sec_comp', password='Password123!')
         UserProfile.objects.create(user=sec, role=UserProfile.Role.SCHOOL_SECRETARY, school=self.school)
         self.client.force_authenticate(user=sec)
-        CloudIntegration.objects.create(
+        integration = CloudIntegration(
             school=self.school,
             provider=CloudIntegration.Provider.GOOGLE,
-            encrypted_credentials='sandbox',
             sync_enabled=True,
         )
+        integration.set_credentials({'mode': 'sandbox', 'simulated': True})
+        integration.save()
         self.student = AcademicUser.objects.create(
             school=self.school,
             full_name='Beatriz Lukeni dos Santos',
@@ -131,12 +132,22 @@ class ComplianceAPITests(TestCase):
         self.assertEqual(html_res.status_code, 200)
         self.assertIn('Joana dos Santos', html_res.content.decode('utf-8'))
 
-        # 5. Revogação do consentimento
+        # 5. Revogação do consentimento suspende matrícula e dispara revogação de acessos
+        from apps.directory.models import Enrollment
+        enrollment = Enrollment.objects.create(
+            user=self.student,
+            school=self.school,
+            academic_year='2026/2027',
+            grade_class='10ª A',
+            status=Enrollment.Status.ACTIVE,
+        )
         rev_res = self.client.post(f'/api/v1/compliance/consents/{consent.id}/revoke/')
         self.assertEqual(rev_res.status_code, 200)
         consent.refresh_from_db()
+        enrollment.refresh_from_db()
         self.assertEqual(consent.status, ParentalConsent.Status.REVOKED)
         self.assertIsNotNone(consent.revoked_at)
+        self.assertEqual(enrollment.status, Enrollment.Status.SUSPENDED)
 
     def test_send_parental_consent_email_single_and_bulk(self):
         self.client.post('/api/v1/compliance/consents/bulk-generate/', {'school_id': str(self.school.id)}, format='json')

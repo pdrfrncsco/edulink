@@ -4,12 +4,17 @@ import React from 'react';
 import { ArrowRight, Building2 } from 'lucide-react';
 import { Button, Card, EmptyState, StatusBadge } from '@/components/ui';
 import { STAGE_META, type SectionKey } from './navigation';
-import type { School, SetupStage } from './types';
+import AccreditationReadinessCard from './onboarding/AccreditationReadinessCard';
+import SchoolDocumentsPanel from './onboarding/SchoolDocumentsPanel';
+import SchoolLogoCard from './onboarding/SchoolLogoCard';
+import type { FeedbackState, School, SetupStage } from './types';
 
 interface SchoolOverviewPanelProps {
   activeSchool: School | null;
   isPlatformAdmin: boolean;
   onNavigate: (section: SectionKey) => void;
+  onFeedback: (fb: FeedbackState | null) => void;
+  onSchoolUpdated: () => void | Promise<void>;
 }
 
 /** School activation overview metrics and 4-step turnkey pipeline panel. */
@@ -17,6 +22,8 @@ export default function SchoolOverviewPanel({
   activeSchool,
   isPlatformAdmin,
   onNavigate,
+  onFeedback,
+  onSchoolUpdated,
 }: SchoolOverviewPanelProps) {
   if (!activeSchool) {
     return (
@@ -167,6 +174,23 @@ export default function SchoolOverviewPanel({
           })}
         </div>
       </Card>
+
+      <SchoolLogoCard
+        school={activeSchool}
+        onFeedback={onFeedback}
+        onSchoolUpdated={onSchoolUpdated}
+      />
+
+      <AccreditationReadinessCard
+        readiness={activeSchool.accreditation_readiness}
+        schoolName={activeSchool.name}
+      />
+
+      <SchoolDocumentsPanel
+        school={activeSchool}
+        onFeedback={onFeedback}
+        onDocumentsUpdated={onSchoolUpdated}
+      />
     </div>
   );
 }

@@ -11,10 +11,16 @@ RUN npm ci || npm install
 
 # Build da aplicação Next.js
 FROM base AS builder
+ARG NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+ARG NEXT_PUBLIC_ROOT_DOMAIN=edulink.ao
+ARG NEXT_PUBLIC_KEYCLOAK_ACCOUNT_URL=https://sso.edulink.ao/realms/edulink/account
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    NEXT_PUBLIC_ROOT_DOMAIN=$NEXT_PUBLIC_ROOT_DOMAIN \
+    NEXT_PUBLIC_KEYCLOAK_ACCOUNT_URL=$NEXT_PUBLIC_KEYCLOAK_ACCOUNT_URL \
+    NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-ENV NEXT_TELEMETRY_DISABLED=1
-RUN npm run build || echo "Build de desenvolvimento - pulando pre-render"
+RUN npm run build
 
 # Imagem final de execução
 FROM node:22-alpine AS runner
@@ -31,6 +37,7 @@ RUN addgroup --system --gid 1001 nodejs && \
 
 COPY --from=deps --chown=nextjs:nodejs /app/node_modules ./node_modules
 COPY --chown=nextjs:nodejs . .
+COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
 
 USER nextjs
 

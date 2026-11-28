@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { Button, CopyButton, DataTable, StatusBadge, type DataTableColumn } from '@/components/ui';
 import { formatAOA } from '@/lib/formatters';
 import type { ExtendedPayment } from './types';
@@ -11,16 +11,24 @@ interface PaymentsTableProps {
   busy: boolean;
   fetching?: boolean;
   onRequestSandboxConfirm: (payment: ExtendedPayment) => void;
+  onRequestIbanConfirm: (payment: ExtendedPayment) => void;
+  onUploadIbanProof: (payment: ExtendedPayment, file: File) => void;
+  onOpenIbanProof: (payment: ExtendedPayment) => void;
 }
 
-/** Ledger of generated Kwanza payment references and settlement / AGT invoice state. */
+/** Ledger of Kwanza payment references, IBAN transfer proofs, and AGT settlement state. */
 export default function PaymentsTable({
   payments,
   isPlatformAdmin,
   busy,
   fetching = false,
   onRequestSandboxConfirm,
+  onRequestIbanConfirm,
+  onUploadIbanProof,
+  onOpenIbanProof,
 }: PaymentsTableProps) {
+  const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
   if (payments.length === 0) return null;
 
   const columns: DataTableColumn<ExtendedPayment>[] = [
@@ -59,28 +67,78 @@ export default function PaymentsTable({
     {
       key: 'settlement',
       header: 'Liquidação / Fatura',
-      render: (pay) =>
-        pay.status === 'PENDING' ? (
-          isPlatformAdmin && pay.sandbox_confirm_allowed ? (
+      render: (pay) => (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {pay.has_transfer_proof && pay.transfer_proof_path && (
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="sm"
-              disabled={busy}
-              onClick={() => onRequestSandboxConfirm(pay)}
+              onClick={() => onOpenIbanProof(pay)}
             >
-              Confirmar (Sandbox)
+              Ver Comprovativo
             </Button>
+          )}
+
+          {pay.status === 'PENDING' ? (
+            pay.payment_method === 'BANK_TRANSFER' ? (
+              <>
+                <input
+                  ref={(el) => {
+                    fileInputRefs.current[pay.id] = el;
+                  }}
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) onUploadIbanProof(pay, file);
+                    e.target.value = '';
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => fileInputRefs.current[pay.id]?.click()}
+                >
+                  {pay.has_transfer_proof ? 'Substituir Comprovativo' : 'Anexar Comprovativo IBAN'}
+                </Button>
+                {isPlatformAdmin && (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => onRequestIbanConfirm(pay)}
+                  >
+                    Confirmar IBAN
+                  </Button>
+                )}
+              </>
+            ) : isPlatformAdmin && pay.sandbox_confirm_allowed ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => onRequestSandboxConfirm(pay)}
+              >
+                Confirmar (Sandbox)
+              </Button>
+            ) : (
+              <span className="text-xs text-amber-800 font-medium">
+                Aguardar liquidação {pay.method_label}
+              </span>
+            )
           ) : (
-            <span className="text-xs text-amber-800 font-medium">
-              Aguardar liquidação {pay.method_label}
+            <span className="text-xs font-mono text-stone-700">
+              {pay.invoice_number || 'Liquidado'}
             </span>
-          )
-        ) : (
-          <span className="text-xs font-mono text-stone-700">
-            {pay.invoice_number || 'Liquidado'}
-          </span>
-        ),
+          )}
+        </div>
+      ),
     },
   ];
 

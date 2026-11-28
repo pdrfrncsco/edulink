@@ -1,11 +1,18 @@
 import os
+import sys
 from datetime import timedelta
 from pathlib import Path
+from django.core.exceptions import ImproperlyConfigured
 import dj_database_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.getenv('SECRET_KEY', 'edulink-dev-insecure-secret-key-angola-2026')
+_DEV_SECRET_KEY = 'edulink-dev-insecure-secret-key-angola-2026'
+_DEV_FERNET_KEY = 'dGhpcy1pcy1hLTMyLWJ5dGUtc2VjcmV0LWtleS1mb3ItZGV2IQ=='
+_DEV_JWT_SECRET = 'edulink-passport-jwt-secret-signature-2026'
+_DEV_KWANZA_SECRET = 'edulink-kwanza-dev-secret'
+
+SECRET_KEY = os.getenv('SECRET_KEY', _DEV_SECRET_KEY)
 
 DEBUG = os.getenv('DEBUG', 'True') == 'True'
 
@@ -41,6 +48,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -100,6 +108,18 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+PRIVATE_STORAGE_ROOT = Path(os.getenv('PRIVATE_STORAGE_ROOT', str(BASE_DIR / 'private_storage')))
+
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+        if not DEBUG
+        else 'django.contrib.staticfiles.storage.StaticFilesStorage',
+    },
+}
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -119,10 +139,11 @@ REST_FRAMEWORK = {
         'rest_framework.filters.SearchFilter',
         'rest_framework.filters.OrderingFilter',
     ],
-    'DEFAULT_RENDERER_CLASSES': [
-        'rest_framework.renderers.JSONRenderer',
-        'rest_framework.renderers.BrowsableAPIRenderer',
-    ],
+    'DEFAULT_RENDERER_CLASSES': (
+        ['rest_framework.renderers.JSONRenderer', 'rest_framework.renderers.BrowsableAPIRenderer']
+        if DEBUG
+        else ['rest_framework.renderers.JSONRenderer']
+    ),
 }
 
 SIMPLE_JWT = {
@@ -146,19 +167,52 @@ CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULE = {
+    'poll-active-school-erps-every-15m': {
+        'task': 'apps.erp_sync.tasks.poll_all_active_erps_task',
+        'schedule': timedelta(minutes=15),
+    },
+}
 
 # EduLink Security & Crypto
 # Chave Fernet (AES-256) para encriptação de segredos e credenciais de nuvem
-EDULINK_FERNET_KEY = os.getenv('EDULINK_FERNET_KEY', 'dGhpcy1pcy1hLTMyLWJ5dGUtc2VjcmV0LWtleS1mb3ItZGV2IQ==')
-EDULINK_JWT_SECRET = os.getenv('EDULINK_JWT_SECRET', 'edulink-passport-jwt-secret-signature-2026')
+EDULINK_FERNET_KEY = os.getenv('EDULINK_FERNET_KEY', _DEV_FERNET_KEY)
+EDULINK_JWT_SECRET = os.getenv('EDULINK_JWT_SECRET', _DEV_JWT_SECRET)
 EDULINK_PUBLIC_BASE_URL = os.getenv('EDULINK_PUBLIC_BASE_URL', 'http://localhost:3000')
 
 # Billing & Kwanzas (Multicaixa Express / KWiK / Faturação AGT)
-KWANZA_GATEWAY_WEBHOOK_SECRET = os.getenv('KWANZA_GATEWAY_WEBHOOK_SECRET', 'edulink-kwanza-dev-secret')
+KWANZA_GATEWAY_WEBHOOK_SECRET = os.getenv('KWANZA_GATEWAY_WEBHOOK_SECRET', _DEV_KWANZA_SECRET)
 KWANZA_SANDBOX_ENABLED = os.getenv(
     'KWANZA_SANDBOX_ENABLED',
     'True' if DEBUG else 'False',
 ).lower() in ('true', '1', 'yes')
+EDULINK_ISSUER_NAME = os.getenv('EDULINK_ISSUER_NAME', 'EduLink Tecnologia Educacional, Lda.')
+EDULINK_ISSUER_NIF = os.getenv('EDULINK_ISSUER_NIF', '5417098123')
+EDULINK_AGT_SOFTWARE_CERT = os.getenv('EDULINK_AGT_SOFTWARE_CERT', 'AGT-CERT-EDULINK-2026')
+EDULINK_AGT_SERIES = os.getenv('EDULINK_AGT_SERIES', '')
+EDULINK_ISSUER_CITY = os.getenv('EDULINK_ISSUER_CITY', 'Luanda')
+EDULINK_ISSUER_ADDRESS = os.getenv('EDULINK_ISSUER_ADDRESS', 'Talatona, Luanda')
+
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = os.getenv('SESSION_COOKIE_SECURE', 'True').lower() in ('true', '1', 'yes')
+    CSRF_COOKIE_SECURE = os.getenv('CSRF_COOKIE_SECURE', 'True').lower() in ('true', '1', 'yes')
+
+    _skip_secret_guard = any(cmd in sys.argv for cmd in ('collectstatic', 'test'))
+    if not _skip_secret_guard:
+        _insecure_vars = []
+        if not SECRET_KEY or SECRET_KEY in (_DEV_SECRET_KEY, 'edulink-insecure-dev-key-change-in-production-2026-ao'):
+            _insecure_vars.append('SECRET_KEY')
+        if not EDULINK_FERNET_KEY or EDULINK_FERNET_KEY == _DEV_FERNET_KEY:
+            _insecure_vars.append('EDULINK_FERNET_KEY')
+        if not EDULINK_JWT_SECRET or EDULINK_JWT_SECRET == _DEV_JWT_SECRET:
+            _insecure_vars.append('EDULINK_JWT_SECRET')
+        if not KWANZA_GATEWAY_WEBHOOK_SECRET or KWANZA_GATEWAY_WEBHOOK_SECRET == _DEV_KWANZA_SECRET:
+            _insecure_vars.append('KWANZA_GATEWAY_WEBHOOK_SECRET')
+        if _insecure_vars:
+            raise ImproperlyConfigured(
+                f"Variáveis de segurança obrigatórias em produção (DEBUG=False) com valores padrão ou vazios: {', '.join(_insecure_vars)}"
+            )
 
 # Cloudflare & DNS.AO Automation
 CLOUDFLARE_API_TOKEN = os.getenv('CLOUDFLARE_API_TOKEN', '')
@@ -170,7 +224,7 @@ EDULINK_PLATFORM_DOMAINS = [
     d.strip().lower()
     for d in os.getenv(
         'EDULINK_PLATFORM_DOMAINS',
-        'edulink.ao,www.edulink.ao,admin.edulink.ao,portal.edulink.ao,sso.edulink.ao,api.edulink.ao'
+        'edulink.ao,www.edulink.ao,admin.edulink.ao,ops.edulink.ao,portal.edulink.ao,sso.edulink.ao,auth.edulink.ao,api.edulink.ao'
     ).split(',')
     if d.strip()
 ]

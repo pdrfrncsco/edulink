@@ -11,6 +11,10 @@ const nextConfig = {
         source: '/media/:path*',
         destination: `${BACKEND_INTERNAL_URL}/media/:path*`,
       },
+      {
+        source: '/api/:path*',
+        destination: `${BACKEND_INTERNAL_URL}/api/:path*`,
+      },
     ];
   },
   images: {

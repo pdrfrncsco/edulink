@@ -36,3 +36,5 @@ if not USE_LOCAL_REDIS:
 
 MEDIA_ROOT = BASE_DIR / 'media'  # noqa: F405
 MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
+PRIVATE_STORAGE_ROOT = BASE_DIR / 'private_storage'  # noqa: F405
+PRIVATE_STORAGE_ROOT.mkdir(parents=True, exist_ok=True)

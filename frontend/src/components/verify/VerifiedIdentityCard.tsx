@@ -9,12 +9,12 @@ export interface VerifiedStudentInfo {
   full_name: string;
   role: string;
   institutional_email: string;
-  bi_or_student_id: string;
   school_name: string;
   school_domain: string;
   school_primary_color?: string;
   school_logo_url?: string | null;
   institution_type?: 'MED_K12' | 'MESCTI_HIGHER_ED';
+  is_canva_k12_eligible?: boolean;
   apd_notified?: boolean;
   apd_dossier_number?: string;
   academic_year: string;
@@ -93,10 +93,10 @@ export default function VerifiedIdentityCard({ studentInfo }: VerifiedIdentityCa
         <div className="grid grid-cols-2 gap-3 pt-1">
           <div>
             <span className="text-[10px] uppercase font-bold text-stone-500 block">
-              N.º Identificação
+              Estado do Vínculo
             </span>
-            <span className="font-mono font-semibold text-stone-800">
-              {studentInfo.bi_or_student_id}
+            <span className="font-mono font-semibold text-emerald-800">
+              {studentInfo.status === 'ACTIVE' ? 'ATIVO' : studentInfo.status}
             </span>
           </div>
           <div>

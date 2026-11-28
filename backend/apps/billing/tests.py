@@ -9,7 +9,7 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.accounts.models import UserProfile
-from apps.benefits.models import BenefitOffer, BenefitPartner
+from apps.benefits.models import BenefitOffer, BenefitPartner, BenefitRedemption
 from apps.billing.models import AGTInvoice, KwanzaPayment, SchoolSubscription
 from apps.directory.models import AcademicUser
 from apps.tenants.models import School
@@ -200,6 +200,18 @@ class BillingKwanzasAndAGTTests(TestCase):
             403,
         )
 
+        # Admin confirma pagamento -> emite fatura AGT + voucher BenefitRedemption automaticamente
+        admin_client = APIClient()
+        admin_client.force_authenticate(user=self.platform_admin)
+        confirm_res = admin_client.post(f"/api/v1/billing/payments/{payment_id}/sandbox-confirm/")
+        self.assertEqual(confirm_res.status_code, 200)
+        payment = KwanzaPayment.objects.get(id=payment_id)
+        redemption = BenefitRedemption.objects.filter(payment_reference=payment.reference).first()
+        self.assertIsNotNone(redemption)
+        self.assertEqual(redemption.offer_id, offer.id)
+        self.assertEqual(redemption.user_id, self.academic_student.id)
+        self.assertTrue(redemption.voucher_code.startswith('EDULINK-'))
+
     def test_saft_export_restricted_to_platform_admin_and_returns_valid_ao_version(self):
         client_a = APIClient()
         client_a.force_authenticate(user=self.sec_a)
@@ -239,4 +251,52 @@ class BillingKwanzasAndAGTTests(TestCase):
         self.assertEqual(xml_res.status_code, 200)
         xml_body = xml_res.content.decode('utf-8')
         self.assertIn('<AuditFileVersion>1.01_01</AuditFileVersion>', xml_body)
+
+    def test_iban_transfer_proof_upload_and_admin_reconciliation(self):
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        client_a = APIClient()
+        client_a.force_authenticate(user=self.sec_a)
+        sub_res = client_a.post(
+            '/api/v1/billing/subscriptions/',
+            {'school': str(self.school_a.id), 'plan_code': 'SETUP_DIGITAL'},
+            format='json',
+        )
+        pay_res = client_a.post(
+            '/api/v1/billing/payments/',
+            {'subscription': sub_res.json()['id'], 'payment_method': 'BANK_TRANSFER'},
+            format='json',
+        )
+        self.assertEqual(pay_res.status_code, 201)
+        pay_id = pay_res.json()['id']
+
+        with tempfile.TemporaryDirectory() as tmp_dir, override_settings(PRIVATE_STORAGE_ROOT=tmp_dir):
+            proof = SimpleUploadedFile('talao_bai.pdf', b'%PDF-1.4\n%%EOF', content_type='application/pdf')
+            up_res = client_a.post(
+                f'/api/v1/billing/payments/{pay_id}/transfer-proof/',
+                {'file': proof, 'iban_proof_note': 'BAI-REF-887766'},
+                format='multipart',
+            )
+            self.assertEqual(up_res.status_code, 200)
+            self.assertTrue(up_res.json()['has_transfer_proof'])
+
+            # Secretaria de outra escola NÃO acede ao comprovativo nem pode confirmar IBAN
+            client_b = APIClient()
+            client_b.force_authenticate(user=self.sec_b)
+            self.assertEqual(client_b.get(f'/api/v1/billing/payments/{pay_id}/transfer-proof/').status_code, 404)
+            self.assertEqual(client_a.post(f'/api/v1/billing/payments/{pay_id}/confirm-iban/').status_code, 403)
+
+            # Admin visualiza comprovativo e reconcilia IBAN mesmo sem sandbox
+            admin_client = APIClient()
+            admin_client.force_authenticate(user=self.platform_admin)
+            dl_res = admin_client.get(f'/api/v1/billing/payments/{pay_id}/transfer-proof/')
+            self.assertEqual(dl_res.status_code, 200)
+            self.assertIn(b'%PDF-1.4', b''.join(dl_res.streaming_content))
+
+            with override_settings(KWANZA_SANDBOX_ENABLED=False):
+                iban_res = admin_client.post(f'/api/v1/billing/payments/{pay_id}/confirm-iban/')
+                self.assertEqual(iban_res.status_code, 200)
+                self.assertEqual(iban_res.json()['payment']['status'], 'CONFIRMED')
+                self.assertTrue(iban_res.json()['invoice']['invoice_number'].startswith('FT '))
 

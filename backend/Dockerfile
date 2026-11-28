@@ -36,8 +36,11 @@ RUN useradd -u 1000 -m -s /bin/bash appuser
 # Copiar bibliotecas compiladas do builder
 COPY --from=builder --chown=appuser:appuser /root/.local /home/appuser/.local
 
-# Copiar código fonte
+# Copiar código fonte e preparar estáticos/storage privado
 COPY --chown=appuser:appuser . /app
+RUN mkdir -p /app/staticfiles /app/media /app/private_storage && \
+    chown -R appuser:appuser /app/staticfiles /app/media /app/private_storage && \
+    DEBUG=True python manage.py collectstatic --noinput
 
 USER appuser
 

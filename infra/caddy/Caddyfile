@@ -9,7 +9,7 @@
 # Produção HTTPS com On-Demand TLS (Domínios .edu.ao e EduLink)
 # =============================================================
 
-sso.edulink.ao {
+sso.edulink.ao, auth.edulink.ao {
     reverse_proxy keycloak:8080
 }
 

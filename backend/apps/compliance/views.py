@@ -175,7 +175,30 @@ class ParentalConsentViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         consent.status = ParentalConsent.Status.REVOKED
         consent.revoked_at = timezone.now()
         consent.save(update_fields=['status', 'revoked_at'])
-        return Response({'message': 'Consentimento revogado.', 'status': consent.status})
+
+        # Conformidade APD (Lei n.º 22/11): revogação parental suspende matrículas ativas e acessos
+        from apps.directory.models import Enrollment
+        from apps.provisioning.tasks import revoke_user_cloud_access_task
+
+        active_enrollments = list(
+            Enrollment.objects.filter(
+                user=consent.student,
+                school=consent.school,
+                status=Enrollment.Status.ACTIVE,
+            )
+        )
+        for enrollment in active_enrollments:
+            enrollment.status = Enrollment.Status.SUSPENDED
+            enrollment.save()
+
+        if not active_enrollments and consent.student.is_active:
+            revoke_user_cloud_access_task.delay(
+                user_id=str(consent.student_id),
+                school_id=str(consent.school_id),
+                reason='Consentimento parental revogado pelo encarregado de educação (APD).',
+            )
+
+        return Response({'message': 'Consentimento revogado e acessos suspensos.', 'status': consent.status})
 
     @action(detail=True, methods=['get'], url_path='download-html')
     def download_html(self, request, pk=None):

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Card, ConfirmModal } from '@/components/ui';
+import { authFetch, openProtectedDocument } from '@/lib/auth';
 import { formatAOA } from '@/lib/formatters';
 import { apiJson, type AGTInvoice, type CommercialPlan, type FeedbackState } from '../types';
 import PaymentsTable from './PaymentsTable';
@@ -28,7 +29,7 @@ interface SubscriptionsPanelProps {
   onFeedback: (fb: FeedbackState | null) => void;
 }
 
-/** Commercial plans subscription creator, payment reference generator, and Kwanza ledger. */
+/** Commercial plans subscription creator, payment reference generator, IBAN reconciliation, and ledger. */
 export default function SubscriptionsPanel({
   schoolId,
   isPlatformAdmin,
@@ -45,6 +46,7 @@ export default function SubscriptionsPanel({
   const [payMethod, setPayMethod] = useState<PayMethod>('MULTICAIXA_EXPRESS');
   const [customerPhone, setCustomerPhone] = useState('');
   const [sandboxConfirmPayment, setSandboxConfirmPayment] = useState<ExtendedPayment | null>(null);
+  const [ibanConfirmPayment, setIbanConfirmPayment] = useState<ExtendedPayment | null>(null);
 
   const handleCreateSubscription = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,6 +132,64 @@ export default function SubscriptionsPanel({
     }
   };
 
+  const executeIbanConfirm = async () => {
+    if (!ibanConfirmPayment) return;
+    onSetBusy(true);
+    onFeedback(null);
+    try {
+      const res = await apiJson<{ invoice: AGTInvoice }>(
+        `/billing/payments/${ibanConfirmPayment.id}/confirm-iban/`,
+        { method: 'POST' }
+      );
+      onFeedback({
+        type: 'success',
+        message: `Transferência IBAN reconciliada! Subscrição ativada e Fatura AGT ${res.invoice.invoice_number} emitida.`,
+      });
+      setIbanConfirmPayment(null);
+      await onReload();
+    } catch (err: any) {
+      onFeedback({ type: 'error', message: err.message });
+    } finally {
+      onSetBusy(false);
+    }
+  };
+
+  const handleUploadIbanProof = async (payment: ExtendedPayment, file: File) => {
+    onSetBusy(true);
+    onFeedback(null);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await authFetch(`/billing/payments/${payment.id}/transfer-proof/`, {
+        method: 'POST',
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Não foi possível enviar o comprovativo IBAN.');
+      onFeedback({
+        type: 'success',
+        message: `Comprovativo bancário anexado à referência ${payment.reference}.`,
+      });
+      await onReload();
+    } catch (err: any) {
+      onFeedback({ type: 'error', message: err.message });
+    } finally {
+      onSetBusy(false);
+    }
+  };
+
+  const handleOpenIbanProof = async (payment: ExtendedPayment) => {
+    if (!payment.transfer_proof_path) return;
+    try {
+      await openProtectedDocument(payment.transfer_proof_path);
+    } catch (err: any) {
+      onFeedback({
+        type: 'error',
+        message: err.message || 'Não foi possível abrir o comprovativo bancário.',
+      });
+    }
+  };
+
   return (
     <Card padding="md" className="space-y-5">
       <div>
@@ -169,6 +229,9 @@ export default function SubscriptionsPanel({
         busy={busy}
         fetching={fetching}
         onRequestSandboxConfirm={setSandboxConfirmPayment}
+        onRequestIbanConfirm={setIbanConfirmPayment}
+        onUploadIbanProof={handleUploadIbanProof}
+        onOpenIbanProof={handleOpenIbanProof}
       />
 
       <ConfirmModal
@@ -185,6 +248,22 @@ export default function SubscriptionsPanel({
             : ''
         }
         confirmLabel="Confirmar e Emitir Fatura AGT"
+      />
+
+      <ConfirmModal
+        open={Boolean(ibanConfirmPayment)}
+        onClose={() => setIbanConfirmPayment(null)}
+        onConfirm={executeIbanConfirm}
+        loading={busy}
+        title="Reconciliar transferência bancária (IBAN)?"
+        description={
+          ibanConfirmPayment
+            ? `Referência ${ibanConfirmPayment.reference} (${formatAOA(
+                ibanConfirmPayment.amount_aoa
+              )}). Confirme apenas após conferir a entrada bancária ou o comprovativo anexado.`
+            : ''
+        }
+        confirmLabel="Validar Transferência IBAN"
       />
     </Card>
   );

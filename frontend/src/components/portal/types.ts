@@ -4,7 +4,7 @@ export { buildCloudApps, buildGlobalPerks } from './cloudAppsCatalog';
 export const OFFLINE_PASSPORT_KEY = 'edulink_offline_passport_cache';
 export const KEYCLOAK_ACCOUNT_URL =
   process.env.NEXT_PUBLIC_KEYCLOAK_ACCOUNT_URL ||
-  'https://auth.edulink.ao/realms/edulink/account';
+  'https://sso.edulink.ao/realms/edulink/account';
 
 export type PortalTab = 'card' | 'apps' | 'benefits' | 'account';
 export type PaymentChannel = 'MULTICAIXA_EXPRESS' | 'KWIK';
@@ -31,7 +31,8 @@ export interface CatalogOffer {
   id: string;
   partner_name: string;
   partner_category: string;
-  partner_discount: string;
+  discount_label: string;
+  partner_discount?: string;
   title: string;
   promo_code: string;
   price_aoa: string;

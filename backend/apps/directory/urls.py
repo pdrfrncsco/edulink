@@ -4,6 +4,7 @@ from .views import (
     AcademicUserViewSet,
     EnrollmentViewSet,
     CSVImportAPIView,
+    DirectorySampleXLSXAPIView,
 )
 
 app_name = 'directory'
@@ -14,5 +15,6 @@ router.register(r'enrollments', EnrollmentViewSet, basename='enrollment')
 
 urlpatterns = [
     path('upload-csv/', CSVImportAPIView.as_view(), name='upload-csv'),
+    path('sample-xlsx/', DirectorySampleXLSXAPIView.as_view(), name='sample-xlsx'),
     path('', include(router.urls)),
 ]

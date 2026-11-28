@@ -124,6 +124,28 @@ export default function ERPAndVerifiersTab({
     }
   };
 
+  const handlePollERP = async (conn: ERPConnection) => {
+    setLoading(true);
+    onFeedback(null);
+    try {
+      const res = await apiJson<{
+        processed: number;
+        ignored_duplicates: number;
+        failed: number;
+      }>(`/erp-sync/connections/${conn.id}/poll-now/`, { method: 'POST' });
+      onFeedback({
+        type: 'success',
+        message: `Sincronização Pull (${conn.provider}): ${res.processed} processado(s), ${res.ignored_duplicates} repetido(s) ignorado(s).`,
+      });
+      await loadAll();
+      onDirectoryUpdated();
+    } catch (err: any) {
+      onFeedback({ type: 'error', message: err.message });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const eventColumns: DataTableColumn<ERPSyncEvent>[] = [
     {
       key: 'type',
@@ -192,6 +214,7 @@ export default function ERPAndVerifiersTab({
           loading={loading}
           onRevealSecret={handleRevealSecret}
           onSimulateEvent={handleSimulateERP}
+          onPollNow={handlePollERP}
         />
 
         <DataTable

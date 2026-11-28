@@ -15,7 +15,8 @@ export interface BenefitOffer {
   partner: string;
   partner_name: string;
   partner_category: string;
-  partner_discount: string;
+  discount_label: string;
+  partner_discount?: string;
   eligible_roles: string[];
   title: string;
   promo_code: string;
@@ -61,6 +62,9 @@ export interface KwanzaPayment {
   customer_phone: string;
   customer_name: string;
   description: string;
+  iban_proof_note?: string;
+  has_transfer_proof?: boolean;
+  transfer_proof_path?: string;
   confirmed_at: string | null;
   invoice_id?: string | null;
   invoice_number?: string | null;

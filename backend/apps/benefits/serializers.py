@@ -63,4 +63,5 @@ class BenefitRedemptionSerializer(serializers.ModelSerializer):
             'voucher_code',
             'status',
             'redeemed_at',
+            'redeemed_in_store_at',
         ]

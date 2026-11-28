@@ -116,14 +116,20 @@ export async function authFetch(path: string, init: RequestInit = {}): Promise<R
   return res;
 }
 
-export async function openProtectedHtml(path: string): Promise<void> {
-  const res = await authFetch(path);
+export async function openProtectedDocument(path: string): Promise<void> {
+  const normalizedPath = path.startsWith('/api/v1/') ? path.slice('/api/v1'.length) : path;
+  const res = await authFetch(normalizedPath);
   if (!res.ok) {
     throw new Error(`Não foi possível abrir o documento (HTTP ${res.status}).`);
   }
-  const html = await res.text();
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-  const blobUrl = URL.createObjectURL(blob);
+  const blob = await res.blob();
+  const contentType = res.headers.get('content-type') || blob.type || 'application/octet-stream';
+  const typedBlob = new Blob([blob], { type: contentType });
+  const blobUrl = URL.createObjectURL(typedBlob);
   window.open(blobUrl, '_blank', 'noopener,noreferrer');
   setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+}
+
+export async function openProtectedHtml(path: string): Promise<void> {
+  return openProtectedDocument(path);
 }

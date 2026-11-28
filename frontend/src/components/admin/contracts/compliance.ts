@@ -25,9 +25,11 @@ export interface ParentalConsent {
   student: string;
   student_name: string;
   student_email: string;
+  student_phone?: string;
   guardian_full_name: string;
   guardian_bi: string;
   guardian_relationship: 'PAI_MAE' | 'TUTOR_LEGAL' | 'ENCARREGADO';
+  guardian_phone?: string;
   guardian_email?: string;
   status: 'PENDING' | 'SIGNED' | 'REVOKED';
   consent_token: string;

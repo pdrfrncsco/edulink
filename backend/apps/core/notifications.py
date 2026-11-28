@@ -163,3 +163,44 @@ def send_secretary_welcome_email(user) -> None:
         )
     except Exception as exc:
         logger.warning('Falha ao enviar e-mail de boas-vindas para %s: %s', user.email, exc)
+
+
+def send_password_reset_email(user, reset_url: str, to_email: str | None = None) -> int:
+    """Envia ligação segura para redefinição da palavra-passe EduLink (secretaria/portal)."""
+    recipient = (to_email or user.email or '').strip()
+    if not recipient:
+        raise ValueError('Conta sem endereço de e-mail configurado.')
+
+    full_name = f"{user.first_name} {user.last_name}".strip() or user.username
+    subject = 'EduLink Angola — Redefinição da Palavra-passe'
+    text_body = (
+        f"Olá {full_name},\n\n"
+        f"Recebemos um pedido para redefinir a palavra-passe da sua conta EduLink.\n"
+        f"Clique ou copie o link abaixo para definir uma nova palavra-passe:\n{reset_url}\n\n"
+        f"Se não solicitou esta alteração, pode ignorar este e-mail com segurança.\n\n"
+        f"Equipa EduLink Angola"
+    )
+    html_body = f"""<!DOCTYPE html>
+<html lang="pt-AO">
+<body style="font-family:system-ui,-apple-system,sans-serif;color:#1c1917;line-height:1.6;max-width:600px;margin:24px auto;padding:20px;">
+  <div style="border-bottom:2px solid #0f766e;padding-bottom:12px;margin-bottom:16px;">
+    <strong style="color:#0f766e;font-size:16px;">EduLink Angola &middot; Segurança de Conta</strong>
+  </div>
+  <p>Olá <strong>{escape(full_name)}</strong>,</p>
+  <p>Utilize o botão abaixo para definir uma nova palavra-passe para a sua conta:</p>
+  <p style="margin:24px 0;">
+    <a href="{escape(reset_url)}" style="background:#0f766e;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:700;display:inline-block;">
+      Definir Nova Palavra-passe
+    </a>
+  </p>
+  <p style="font-size:12px;color:#57534e;">Ou copie o link: <br /><code>{escape(reset_url)}</code></p>
+  <p style="font-size:12px;color:#78716c;">Se não efetuou este pedido, ignore esta mensagem.</p>
+</body>
+</html>"""
+
+    return send_edulink_email(
+        subject=subject,
+        to_emails=[recipient],
+        text_body=text_body,
+        html_body=html_body,
+    )

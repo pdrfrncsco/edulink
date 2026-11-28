@@ -1,12 +1,15 @@
+import mimetypes
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 from django.conf import settings
-from django.http import HttpResponse
+from django.http import FileResponse, HttpResponse
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -40,6 +43,7 @@ from apps.core.permissions import (
     get_user_profile,
     is_platform_admin,
 )
+from apps.tenants.services.audit import record_audit_log
 
 
 def _parse_iso_date(raw_value: str | None, field_name: str) -> date | None:
@@ -136,6 +140,8 @@ class KwanzaPaymentViewSet(TenantScopedMixin, viewsets.ModelViewSet):
     filterset_fields = ['school', 'subscription', 'payment_method', 'status']
 
     def get_permissions(self):
+        if self.action in ('sandbox_confirm', 'confirm_iban'):
+            return [IsPlatformAdmin()]
         return [IsAuthenticated()]
 
     def get_queryset(self):
@@ -220,6 +226,91 @@ class KwanzaPaymentViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         confirmed_payment, invoice = confirm_kwanza_payment(
             payment,
             webhook_payload={'source': 'sandbox_manual_confirm', 'actor': request.user.username},
+        )
+        record_audit_log(
+            actor=request.user,
+            school=confirmed_payment.school,
+            action='PAYMENT_CONFIRMED',
+            target_type='KwanzaPayment',
+            target_id=str(confirmed_payment.id),
+            summary=f"Pagamento sandbox {confirmed_payment.reference} confirmado ({invoice.invoice_number}).",
+            metadata={'reference': confirmed_payment.reference, 'invoice_number': invoice.invoice_number},
+        )
+        return Response({
+            'payment': self.get_serializer(confirmed_payment).data,
+            'invoice': AGTInvoiceSerializer(invoice).data,
+        })
+
+    @action(
+        detail=True,
+        methods=['get', 'post'],
+        url_path='transfer-proof',
+        parser_classes=[MultiPartParser, FormParser],
+    )
+    def transfer_proof(self, request, pk=None):
+        """Upload e visualização autenticada de comprovativo bancário IBAN em storage privado."""
+        payment = self.get_object()
+        if request.method == 'GET':
+            if not payment.transfer_proof or not payment.transfer_proof.storage.exists(payment.transfer_proof.name):
+                return Response({'detail': 'Comprovativo IBAN não encontrado.'}, status=status.HTTP_404_NOT_FOUND)
+            filename = Path(payment.transfer_proof.name).name
+            content_type, _ = mimetypes.guess_type(filename)
+            response = FileResponse(
+                payment.transfer_proof.open('rb'),
+                as_attachment=False,
+                filename=filename,
+                content_type=content_type or 'application/octet-stream',
+            )
+            response['X-Content-Type-Options'] = 'nosniff'
+            response['Cache-Control'] = 'private, no-store'
+            return response
+
+        uploaded = request.FILES.get('file') or request.FILES.get('proof')
+        if not uploaded:
+            raise ValidationError({'file': 'Anexe o comprovativo de transferência bancária (PDF ou imagem).'})
+        if uploaded.size > 5 * 1024 * 1024:
+            raise ValidationError({'file': 'O comprovativo excede o limite de 5 MB.'})
+        ext = Path(uploaded.name or '').suffix.lower().lstrip('.')
+        if ext not in {'pdf', 'png', 'jpg', 'jpeg'}:
+            raise ValidationError({'file': 'Formato inválido. Utilize PDF, PNG ou JPG.'})
+
+        if payment.transfer_proof:
+            payment.transfer_proof.delete(save=False)
+        payment.transfer_proof = uploaded
+        note = (request.data.get('iban_proof_note') or '').strip()
+        if note:
+            payment.iban_proof_note = note[:255]
+        payment.save(update_fields=['transfer_proof', 'iban_proof_note', 'updated_at'])
+        return Response(self.get_serializer(payment).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='confirm-iban')
+    def confirm_iban(self, request, pk=None):
+        """Reconciliação bancária IBAN executada exclusivamente pelo PLATFORM_ADMIN."""
+        if not IsPlatformAdmin().has_permission(request, self):
+            raise PermissionDenied('Apenas o Administrador da Plataforma pode reconciliar pagamentos IBAN.')
+
+        payment = self.get_object()
+        if payment.payment_method != KwanzaPayment.Method.BANK_TRANSFER:
+            raise ValidationError({'detail': 'Esta referência não é de transferência bancária (IBAN).'})
+
+        tx_id = (
+            (request.data.get('transaction_id') or '').strip()
+            or payment.iban_proof_note
+            or f'IBAN-{payment.reference}'
+        )
+        confirmed_payment, invoice = confirm_kwanza_payment(
+            payment,
+            gateway_transaction_id=tx_id,
+            webhook_payload={'source': 'iban_reconciliation', 'actor': request.user.username},
+        )
+        record_audit_log(
+            actor=request.user,
+            school=confirmed_payment.school,
+            action='IBAN_PAYMENT_CONFIRMED',
+            target_type='KwanzaPayment',
+            target_id=str(confirmed_payment.id),
+            summary=f"Transferência IBAN {confirmed_payment.reference} reconciliada ({invoice.invoice_number}).",
+            metadata={'reference': confirmed_payment.reference, 'tx_id': tx_id, 'invoice_number': invoice.invoice_number},
         )
         return Response({
             'payment': self.get_serializer(confirmed_payment).data,

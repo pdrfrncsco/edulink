@@ -160,3 +160,61 @@ class ERPSyncTests(TestCase):
         conn_b = ERPConnection.objects.create(school=self.school_b, provider=ERPConnection.Provider.SYSPORTAL)
         self.assertEqual(client.post(f"/api/v1/erp-sync/connections/{conn_b.id}/reveal-secret/").status_code, 404)
         self.assertEqual(client.post(f"/api/v1/erp-sync/connections/{self.conn_kacennu.id}/reveal-secret/").status_code, 200)
+
+    def test_erp_polling_service_poll_now_and_beat_task(self):
+        from types import SimpleNamespace
+        from apps.erp_sync.tasks import poll_all_active_erps_task
+
+        client = APIClient()
+        client.force_authenticate(user=self.sec_a)
+
+        # Sem api_base_url devolve 400
+        self.assertEqual(
+            client.post(f"/api/v1/erp-sync/connections/{self.conn_klasse.id}/poll-now/").status_code,
+            400,
+        )
+
+        self.conn_klasse.api_base_url = 'https://erp.talatona.ao/api/v1/events'
+        self.conn_klasse.set_api_key('erp-key-secret')
+        self.conn_klasse.save()
+
+        sample_events = {
+            'events': [
+                {
+                    'event_id': 'poll-evt-1',
+                    'evento': 'matricula.criada',
+                    'aluno': {
+                        'nome_completo': 'Mário António Silva',
+                        'bi': '00991100LA055',
+                        'turma': '10ª C',
+                        'ano_letivo': '2026/2027',
+                    },
+                }
+            ]
+        }
+        with patch('apps.erp_sync.services.polling.requests.get') as mock_get:
+            mock_get.return_value = SimpleNamespace(status_code=200, json=lambda: sample_events)
+            poll_res = client.post(f"/api/v1/erp-sync/connections/{self.conn_klasse.id}/poll-now/")
+            self.assertEqual(poll_res.status_code, 200)
+            self.assertEqual(poll_res.json()['processed'], 1)
+            self.assertTrue(
+                AcademicUser.objects.filter(school=self.school_a, bi_or_student_id='00991100LA055').exists()
+            )
+            # Repetição ignora evento idempotente
+            dup_res = client.post(f"/api/v1/erp-sync/connections/{self.conn_klasse.id}/poll-now/")
+            self.assertEqual(dup_res.status_code, 200)
+            self.assertEqual(dup_res.json()['ignored_duplicates'], 1)
+
+        # Beat task respeita feature flag enable_erp_sync
+        self.school_a.enable_erp_sync = False
+        self.school_a.save(update_fields=['enable_erp_sync'])
+        with patch('apps.erp_sync.tasks.poll_erp_connection_task.delay') as mock_delay:
+            res_off = poll_all_active_erps_task()
+            self.assertEqual(res_off['queued_connections'], 0)
+            mock_delay.assert_not_called()
+
+            self.school_a.enable_erp_sync = True
+            self.school_a.save(update_fields=['enable_erp_sync'])
+            res_on = poll_all_active_erps_task()
+            self.assertEqual(res_on['queued_connections'], 1)
+            mock_delay.assert_called_once_with(str(self.conn_klasse.id))

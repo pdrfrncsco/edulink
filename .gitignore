@@ -25,7 +25,9 @@ wheels/
 local_settings.py
 db.sqlite3
 media/
+private_storage/
 staticfiles/
+backups/
 /backend/lib/
 /backend/lib64/
 !frontend/src/lib/

@@ -10,6 +10,7 @@ from apps.core.permissions import IsPlatformAdminOrSchoolSecretary, TenantScoped
 from .models import ERPConnection, ERPSyncEvent
 from .serializers import ERPConnectionSerializer, ERPSyncEventSerializer
 from .services.adapters import ERPAdapterError, parse_erp_payload, verify_erp_signature
+from .services.polling import poll_erp_connection
 from .services.processor import process_erp_event
 from .tasks import process_erp_webhook_event_task
 
@@ -63,6 +64,18 @@ class ERPConnectionViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         processed = process_erp_event(event)
         return Response(ERPSyncEventSerializer(processed).data, status=status.HTTP_200_OK)
 
+    @action(detail=True, methods=['post'], url_path='poll-now')
+    def poll_now(self, request, pk=None):
+        """Executa polling manual imediato ao endpoint `api_base_url` configurado no ERP."""
+        conn = self.get_object()
+        try:
+            summary = poll_erp_connection(conn)
+            return Response(summary, status=status.HTTP_200_OK)
+        except ValueError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except ConnectionError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+
 
 class ERPSyncEventViewSet(TenantScopedMixin, viewsets.ReadOnlyModelViewSet):
     """Histórico auditável de eventos de matrícula e propinas recebidos dos ERPs."""
@@ -93,7 +106,6 @@ class ERPWebhookInboundAPIView(APIView):
         raw_body = request.body or b''
         signature = (
             request.META.get('HTTP_X_EDULINK_SIGNATURE')
-            or request.META.get('HTTP_X_YETUEDU_SIGNATURE')
             or request.META.get('HTTP_X_SIGNATURE', '')
         )
         if not verify_erp_signature(conn.get_webhook_secret(), raw_body, signature):

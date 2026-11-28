@@ -10,15 +10,17 @@ interface ErpConnectionsGridProps {
   loading: boolean;
   onRevealSecret: (connId: string) => void;
   onSimulateEvent: (conn: ERPConnection) => void;
+  onPollNow?: (conn: ERPConnection) => void;
 }
 
-/** Active local ERP webhook connectors with endpoint copy, HMAC secret reveal, and sandbox trigger. */
+/** Active local ERP connectors with webhook copy, secret reveal, simulation, and pull polling. */
 export default function ErpConnectionsGrid({
   connections,
   revealedSecrets,
   loading,
   onRevealSecret,
   onSimulateEvent,
+  onPollNow,
 }: ErpConnectionsGridProps) {
   if (connections.length === 0) return null;
 
@@ -72,6 +74,17 @@ export default function ErpConnectionsGrid({
             >
               Simular Matrícula
             </Button>
+            {conn.api_base_url && onPollNow && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={loading}
+                onClick={() => onPollNow(conn)}
+              >
+                Sincronizar Agora (Polling)
+              </Button>
+            )}
           </div>
         </Card>
       ))}

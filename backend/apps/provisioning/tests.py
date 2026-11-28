@@ -232,6 +232,10 @@ class ProvisioningWorkflowAndSignalsTests(TestCase):
         self.assertTrue(self.user.is_active)
         mock_sync_delay.assert_called_once()
 
+        enrollment.status = Enrollment.Status.TRANSFERRED
+        enrollment.save()
+        self.assertEqual(mock_revoke_delay.call_count, 2)
+
     def test_test_connection_and_logs_endpoints(self):
         from django.contrib.auth import get_user_model
         from apps.accounts.models import UserProfile

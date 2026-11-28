@@ -187,6 +187,35 @@ class MultiTenantAuthAndIsolationTests(TestCase):
             disabled = kc.disable_user(self.student_b.institutional_email)
             self.assertEqual(disabled['status'], 'DISABLED')
 
+        # Quando school.domain=None (demo), sync usa effective_site_host em vez de None
+        demo_school = School.objects.create(
+            name='Escola Demo Keycloak',
+            nif='5400009988',
+            alvara_med_mescti='Alvará 909',
+            domain=None,
+            preview_slug='demo-kc',
+            contact_email='sec@demo-kc.edulink.ao',
+        )
+        demo_student = AcademicUser.objects.create(
+            school=demo_school,
+            full_name='Lucas Demo',
+            role=AcademicUser.Role.STUDENT,
+            institutional_email='lucas.demo@demo-kc.edulink.ao',
+            bi_or_student_id='00998811LA100',
+        )
+        with patch('apps.accounts.services.keycloak_service.requests.post') as mock_post, patch(
+            'apps.accounts.services.keycloak_service.requests.request'
+        ) as mock_req:
+            mock_post.return_value = SimpleNamespace(status_code=200, json=lambda: {'access_token': 'kc-tok'})
+            mock_req.side_effect = [
+                SimpleNamespace(status_code=200, content=b'[]', json=lambda: []),
+                SimpleNamespace(status_code=201, content=b'', headers={'Location': 'http://keycloak/users/kc-demo-1'}),
+            ]
+            kc = KeycloakAdminService(admin_password='secret')
+            kc.sync_academic_user(demo_student)
+            sent_payload = mock_req.call_args_list[1].kwargs['json']
+            self.assertEqual(sent_payload['attributes']['school_domain'], ['demo-kc.edulink.ao'])
+
     def test_platform_admin_profiles_and_school_toggle_restrictions(self):
         sec_a = get_user_model().objects.create_user(username='sec_rbac_a', password='Password123!')
         sec_profile = UserProfile.objects.create(
@@ -243,3 +272,63 @@ class MultiTenantAuthAndIsolationTests(TestCase):
         self.assertIsNone(ops_user.edulink_profile.school)
         self.assertEqual(BenefitPartner.objects.count(), 5)
         self.assertEqual(BenefitOffer.objects.count(), 6)
+
+    def test_password_reset_request_and_confirm_flow(self):
+        from urllib.parse import parse_qs, urlparse
+        from django.core import mail
+
+        sec_user = get_user_model().objects.create_user(
+            username='sec_reset@escola.ao',
+            email='sec_reset@escola.ao',
+            password='OldPassword#123',
+        )
+        UserProfile.objects.create(user=sec_user, role=UserProfile.Role.SCHOOL_SECRETARY, school=self.school_a)
+
+        anon = APIClient()
+        mail.outbox.clear()
+
+        # Anti-enumeração: e-mail desconhecido devolve 200 sem enviar correio
+        unknown_res = anon.post(
+            '/api/v1/auth/password-reset/request/',
+            {'email': 'nao-existe@edulink.ao', 'next_path': '/admin'},
+            format='json',
+        )
+        self.assertEqual(unknown_res.status_code, 200)
+        self.assertEqual(len(mail.outbox), 0)
+
+        # Pedido válido envia e-mail com uid e token
+        req_res = anon.post(
+            '/api/v1/auth/password-reset/request/',
+            {'email': 'sec_reset@escola.ao', 'next_path': '/admin'},
+            format='json',
+        )
+        self.assertEqual(req_res.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        body = mail.outbox[0].body
+        link = next(line.strip() for line in body.splitlines() if '?uid=' in line)
+        qs = parse_qs(urlparse(link).query)
+        uid = qs['uid'][0]
+        token = qs['token'][0]
+
+        confirm_res = anon.post(
+            '/api/v1/auth/password-reset/confirm/',
+            {'uid': uid, 'token': token, 'new_password': 'NewStrongPass#2026'},
+            format='json',
+        )
+        self.assertEqual(confirm_res.status_code, 200)
+
+        # Token já usado não pode ser reutilizado
+        reuse_res = anon.post(
+            '/api/v1/auth/password-reset/confirm/',
+            {'uid': uid, 'token': token, 'new_password': 'AnotherPass#2026'},
+            format='json',
+        )
+        self.assertEqual(reuse_res.status_code, 400)
+
+        # Login funciona apenas com a nova palavra-passe
+        login_res = anon.post(
+            '/api/v1/auth/login/',
+            {'email': 'sec_reset@escola.ao', 'password': 'NewStrongPass#2026'},
+            format='json',
+        )
+        self.assertEqual(login_res.status_code, 200)
