@@ -451,3 +451,19 @@ class Sprint2OnboardingPipelineDomainNullTests(TestCase):
         self.assertIn('SCHOOL_STATUS_TOGGLED', actions)
         self.assertIn('SCHOOL_PIPELINE_UPDATED', actions)
 
+    def test_system_health_telemetry_restricted_to_platform_admin(self):
+        sec_client = APIClient()
+        sec_client.force_authenticate(user=self.secretary)
+        self.assertEqual(sec_client.get('/api/v1/tenants/system-health/').status_code, 403)
+
+        admin_client = APIClient()
+        admin_client.force_authenticate(user=self.platform_admin)
+        res = admin_client.get('/api/v1/tenants/system-health/')
+        self.assertEqual(res.status_code, 200)
+        body = res.json()
+        self.assertEqual(body['database']['status'], 'ok')
+        self.assertTrue(body['private_storage']['writable'])
+        self.assertIn('poll-active-school-erps-every-15m', body['celery_beat_tasks'])
+        self.assertIn('pending_documents', body['queues'])
+        self.assertIn('pending_iban_proofs', body['queues'])
+

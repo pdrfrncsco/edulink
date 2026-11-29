@@ -104,3 +104,18 @@ export interface AuditLogItem {
   summary: string;
   created_at: string;
 }
+
+export interface SystemHealthSnapshot {
+  debug_mode: boolean;
+  database: { status: string; latency_ms: number | null; error?: string };
+  redis: { status: string; error?: string };
+  private_storage: { status: string; writable: boolean };
+  celery_beat_tasks: string[];
+  queues: {
+    pending_documents: number;
+    pending_iban_proofs: number;
+    new_demo_leads: number;
+    cloud_integration_errors: number;
+    erp_connection_errors: number;
+  };
+}

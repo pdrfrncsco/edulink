@@ -494,3 +494,90 @@ class PlatformAuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsPlatformAdmin]
     filterset_fields = ['school', 'action', 'target_type']
     search_fields = ['actor_email', 'school_name', 'summary', 'target_id']
+
+
+class SystemHealthAPIView(APIView):
+    """Telemetria operacional (BD, Redis, Storage privado, Beat e filas) para o Backoffice /ops."""
+
+    permission_classes = [IsPlatformAdmin]
+
+    def get(self, request):
+        import os
+        import time
+        from django.db import connection
+        from apps.billing.models import KwanzaPayment
+        from apps.erp_sync.models import ERPConnection
+
+        db_ok = False
+        db_latency_ms = None
+        db_error = ''
+        t0 = time.monotonic()
+        try:
+            connection.ensure_connection()
+            with connection.cursor() as cursor:
+                cursor.execute('SELECT 1')
+                cursor.fetchone()
+            db_ok = True
+            db_latency_ms = round((time.monotonic() - t0) * 1000, 1)
+        except Exception as exc:
+            db_error = str(exc)[:200]
+
+        broker_url = getattr(settings, 'CELERY_BROKER_URL', '')
+        redis_status = 'not_configured'
+        redis_error = ''
+        if broker_url.startswith('redis://') or broker_url.startswith('rediss://'):
+            try:
+                import redis
+
+                client = redis.from_url(broker_url, socket_connect_timeout=1.5, socket_timeout=1.5)
+                client.ping()
+                redis_status = 'ok'
+            except Exception as exc:
+                redis_status = 'error'
+                redis_error = str(exc)[:200]
+
+        private_root = str(getattr(settings, 'PRIVATE_STORAGE_ROOT', ''))
+        storage_writable = False
+        try:
+            os.makedirs(private_root, exist_ok=True)
+            storage_writable = os.access(private_root, os.W_OK)
+        except Exception:
+            storage_writable = False
+
+        return Response({
+            'debug_mode': bool(settings.DEBUG),
+            'database': {
+                'status': 'ok' if db_ok else 'error',
+                'latency_ms': db_latency_ms,
+                'error': db_error,
+            },
+            'redis': {
+                'status': redis_status,
+                'error': redis_error,
+            },
+            'private_storage': {
+                'status': 'ok' if storage_writable else 'error',
+                'writable': storage_writable,
+            },
+            'celery_beat_tasks': list(getattr(settings, 'CELERY_BEAT_SCHEDULE', {}).keys()),
+            'queues': {
+                'pending_documents': OnboardingDocument.objects.filter(
+                    status=OnboardingDocument.ReviewStatus.PENDING
+                ).count(),
+                'pending_iban_proofs': KwanzaPayment.objects.filter(
+                    payment_method=KwanzaPayment.Method.BANK_TRANSFER,
+                    status=KwanzaPayment.Status.PENDING,
+                )
+                .exclude(transfer_proof='')
+                .count(),
+                'new_demo_leads': DemoLead.objects.filter(status=DemoLead.Status.NEW).count(),
+                'cloud_integration_errors': CloudIntegration.objects.filter(
+                    sync_enabled=True,
+                    sync_status=CloudIntegration.SyncStatus.ERROR,
+                ).count(),
+                'erp_connection_errors': ERPConnection.objects.filter(
+                    is_active=True,
+                    last_sync_status=ERPConnection.SyncStatus.ERROR,
+                ).count(),
+            },
+        })

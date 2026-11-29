@@ -1,29 +1,58 @@
 # Overlay de Produção EduLink (respeita references/server-topology.md)
 # Uso no VPS: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     ports: !reset []
+    logging: *default-logging
 
   redis:
     ports: !reset []
+    logging: *default-logging
 
   backend:
     ports: !reset []
     command: ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120"]
     volumes: !override
+      - media_data:/app/media
       - private_storage_data:/app/private_storage
     environment:
       - DEBUG=False
       - PRIVATE_STORAGE_ROOT=/app/private_storage
+    logging: *default-logging
 
   celery_worker:
     command: ["celery", "-A", "config", "worker", "-l", "info", "--concurrency=2"]
     volumes: !override
+      - media_data:/app/media
       - private_storage_data:/app/private_storage
     environment:
       - DEBUG=False
       - PRIVATE_STORAGE_ROOT=/app/private_storage
+      - EDULINK_JWT_SECRET=${EDULINK_JWT_SECRET:-edulink-passport-jwt-secret-signature-2026}
+      - KWANZA_GATEWAY_WEBHOOK_SECRET=${KWANZA_GATEWAY_WEBHOOK_SECRET:-edulink-kwanza-dev-secret}
+      - KWANZA_SANDBOX_ENABLED=${KWANZA_SANDBOX_ENABLED:-False}
+      - EDULINK_PUBLIC_BASE_URL=${EDULINK_PUBLIC_BASE_URL:-https://edulink.ao}
+    logging: *default-logging
+
+  celery_beat:
+    command: ["celery", "-A", "config", "beat", "-l", "info", "--schedule=/tmp/celerybeat-schedule"]
+    volumes: !override
+      - media_data:/app/media
+      - private_storage_data:/app/private_storage
+    environment:
+      - DEBUG=False
+      - PRIVATE_STORAGE_ROOT=/app/private_storage
+      - EDULINK_JWT_SECRET=${EDULINK_JWT_SECRET:-edulink-passport-jwt-secret-signature-2026}
+      - KWANZA_GATEWAY_WEBHOOK_SECRET=${KWANZA_GATEWAY_WEBHOOK_SECRET:-edulink-kwanza-dev-secret}
+      - EDULINK_PUBLIC_BASE_URL=${EDULINK_PUBLIC_BASE_URL:-https://edulink.ao}
+    logging: *default-logging
 
   frontend:
     ports: !reset []
@@ -42,11 +71,13 @@ services:
       - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://api.edulink.ao/api/v1}
       - NEXT_PUBLIC_ROOT_DOMAIN=${NEXT_PUBLIC_ROOT_DOMAIN:-edulink.ao}
       - NEXT_PUBLIC_KEYCLOAK_ACCOUNT_URL=${NEXT_PUBLIC_KEYCLOAK_ACCOUNT_URL:-https://sso.edulink.ao/realms/edulink/account}
+    logging: *default-logging
 
   keycloak:
     ports: !reset []
     command: ["start", "--import-realm"]
     mem_limit: 900m
+    logging: *default-logging
 
   caddy:
     ports: !override
@@ -56,3 +87,4 @@ services:
       - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+    logging: *default-logging

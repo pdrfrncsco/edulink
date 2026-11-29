@@ -29,12 +29,24 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run Django system checks and unit/integration tests
+      - name: Run Django system checks, migration check, and test suite
         env:
           DJANGO_SETTINGS_MODULE: config.settings_local
         run: |
           python manage.py check
+          python manage.py makemigrations --check --dry-run
           python manage.py test -v 2
+
+  infra:
+    name: Docker Compose Config Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate dev and production Compose YAML
+        run: |
+          docker compose config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
 
   frontend:
     name: Next.js Production Build

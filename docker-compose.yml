@@ -48,6 +48,7 @@ services:
     command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
     volumes:
       - ./backend:/app
+      - media_data:/app/media
       - private_storage_data:/app/private_storage
     ports:
       - "8000:8000"
@@ -87,6 +88,7 @@ services:
     command: ["celery", "-A", "config", "worker", "-l", "info", "--concurrency=2"]
     volumes:
       - ./backend:/app
+      - media_data:/app/media
       - private_storage_data:/app/private_storage
     environment:
       - DEBUG=${DEBUG:-True}
@@ -117,6 +119,32 @@ services:
       timeout: 10s
       retries: 3
       start_period: 20s
+    networks:
+      - edulink_net
+
+  celery_beat:
+    image: edulink-backend:latest
+    container_name: edulink_celery_beat
+    restart: unless-stopped
+    command: ["celery", "-A", "config", "beat", "-l", "info", "--schedule=/tmp/celerybeat-schedule"]
+    volumes:
+      - ./backend:/app
+      - media_data:/app/media
+      - private_storage_data:/app/private_storage
+    environment:
+      - DEBUG=${DEBUG:-True}
+      - SECRET_KEY=${SECRET_KEY:-edulink-dev-insecure-secret-key-angola-2026}
+      - PRIVATE_STORAGE_ROOT=/app/private_storage
+      - DATABASE_URL=postgres://${POSTGRES_USER:-edulink_admin}:${POSTGRES_PASSWORD:-dev_password_123}@db:5432/${POSTGRES_DB:-edulink}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - CELERY_BROKER_URL=${CELERY_BROKER_URL:-redis://redis:6379/0}
+      - CELERY_RESULT_BACKEND=${CELERY_RESULT_BACKEND:-redis://redis:6379/0}
+      - EDULINK_FERNET_KEY=${EDULINK_FERNET_KEY:-dGhpcy1pcy1hLTMyLWJ5dGUtc2VjcmV0LWtleS1mb3ItZGV2IQ==}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - edulink_net
 
@@ -196,6 +224,7 @@ volumes:
   redis_data:
   caddy_data:
   caddy_config:
+  media_data:
   private_storage_data:
 
 networks:

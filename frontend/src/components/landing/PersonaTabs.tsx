@@ -52,7 +52,11 @@ export default function PersonaTabs() {
                   <h3 className="text-lg font-bold text-stone-900">{persona.title}</h3>
                   <p className="text-sm text-stone-600">{persona.subtitle}</p>
                 </div>
-                <StatusBadge tone="brand" size="md">
+                <StatusBadge
+                  tone="brand"
+                  size="md"
+                  className="whitespace-normal max-w-full rounded-xl leading-snug"
+                >
                   {persona.highlight}
                 </StatusBadge>
               </div>

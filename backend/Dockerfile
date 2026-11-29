@@ -39,10 +39,11 @@ COPY --from=builder --chown=appuser:appuser /root/.local /home/appuser/.local
 # Copiar código fonte e preparar estáticos/storage privado
 COPY --chown=appuser:appuser . /app
 RUN mkdir -p /app/staticfiles /app/media /app/private_storage && \
-    chown -R appuser:appuser /app/staticfiles /app/media /app/private_storage && \
-    DEBUG=True python manage.py collectstatic --noinput
+    chown -R appuser:appuser /app/staticfiles /app/media /app/private_storage
 
 USER appuser
+
+RUN DEBUG=True python manage.py collectstatic --noinput
 
 EXPOSE 8000
 

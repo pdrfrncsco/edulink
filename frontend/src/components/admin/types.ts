@@ -8,6 +8,7 @@ export type {
   OnboardingDocumentItem,
   School,
   SetupStage,
+  SystemHealthSnapshot,
 } from './contracts/school';
 export type { CloudIntegration, ProvisioningLog } from './contracts/provisioning';
 export type { AcademicUser } from './contracts/directory';

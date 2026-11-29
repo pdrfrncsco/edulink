@@ -8,6 +8,7 @@ import OpsDemoLeadsPanel from './ops/OpsDemoLeadsPanel';
 import OpsProfilesTable from './ops/OpsProfilesTable';
 import OpsSchoolInspector from './ops/OpsSchoolInspector';
 import OpsSchoolsTable from './ops/OpsSchoolsTable';
+import OpsTelemetryPanel from './ops/OpsTelemetryPanel';
 import {
   AdminUserProfile,
   apiJson,
@@ -18,6 +19,7 @@ import {
   OnboardingDocumentItem,
   School,
   SetupStage,
+  SystemHealthSnapshot,
 } from './types';
 
 interface PlatformOpsTabProps {
@@ -30,7 +32,7 @@ interface PlatformOpsTabProps {
   onFeedback: (fb: FeedbackState | null) => void;
 }
 
-/** Platform Operator Backoffice orchestrating schools, RBAC accounts, docs, leads, and flags. */
+/** Platform Operator Backoffice orchestrating schools, RBAC accounts, telemetry, docs, and leads. */
 export default function PlatformOpsTab({
   schools,
   schoolsLoading = false,
@@ -44,10 +46,12 @@ export default function PlatformOpsTab({
   const [profiles, setProfiles] = useState<AdminUserProfile[]>([]);
   const [demoLeads, setDemoLeads] = useState<DemoLeadItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
+  const [systemHealth, setSystemHealth] = useState<SystemHealthSnapshot | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [fetchingProfiles, setFetchingProfiles] = useState(true);
   const [fetchingLeads, setFetchingLeads] = useState(true);
   const [fetchingAuditLogs, setFetchingAuditLogs] = useState(true);
+  const [fetchingHealth, setFetchingHealth] = useState(true);
   const [fetchingDocs, setFetchingDocs] = useState(false);
   const [documents, setDocuments] = useState<OnboardingDocumentItem[]>([]);
 
@@ -98,6 +102,18 @@ export default function PlatformOpsTab({
     }
   };
 
+  const loadSystemHealth = async () => {
+    setFetchingHealth(true);
+    try {
+      const data = await apiJson<SystemHealthSnapshot>('/tenants/system-health/');
+      setSystemHealth(data);
+    } catch {
+      setSystemHealth(null);
+    } finally {
+      setFetchingHealth(false);
+    }
+  };
+
   const loadSchoolDocuments = async (schoolIdToLoad: string) => {
     if (!schoolIdToLoad) {
       setDocuments([]);
@@ -121,6 +137,7 @@ export default function PlatformOpsTab({
     loadProfiles();
     loadDemoLeads();
     loadAuditLogs();
+    loadSystemHealth();
   }, []);
 
   useEffect(() => {
@@ -257,6 +274,12 @@ export default function PlatformOpsTab({
 
   return (
     <div className="space-y-6">
+      <OpsTelemetryPanel
+        health={systemHealth}
+        loading={fetchingHealth}
+        onRefresh={loadSystemHealth}
+      />
+
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card padding="sm">
           <p className="text-xs font-semibold uppercase text-stone-500">Escolas Registadas</p>

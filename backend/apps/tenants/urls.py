@@ -11,6 +11,7 @@ from .views import (
     SchoolOnboardingDocumentReviewView,
     SchoolPublicDetailView,
     SchoolViewSet,
+    SystemHealthAPIView,
     TLSDomainCheckAPIView,
 )
 
@@ -25,6 +26,7 @@ router.register(r'audit-logs', PlatformAuditLogViewSet, basename='audit-log')
 urlpatterns = [
     path('by-domain/', SchoolPublicDetailView.as_view(), name='school-by-domain'),
     path('tls-check/', TLSDomainCheckAPIView.as_view(), name='tls-check'),
+    path('system-health/', SystemHealthAPIView.as_view(), name='system-health'),
     path('onboard/', SchoolOnboardAPIView.as_view(), name='school-onboard'),
     path('<uuid:school_id>/logo/', SchoolLogoView.as_view(), name='school-logo'),
     path(

@@ -202,9 +202,11 @@ export default function SimulatorPreviewCard({
               size="sm"
               fullWidth
               onClick={() => onOpenDemo(simSchoolName)}
-              className="mt-1 truncate"
+              className="mt-1 h-auto py-2 whitespace-normal text-center leading-snug"
             >
-              Pedir prova de {simEduDomain || `escola.${ROOT_DOMAIN}`}
+              <span className="break-words">
+                Pedir prova de {simEduDomain || `escola.${ROOT_DOMAIN}`}
+              </span>
             </Button>
           </div>
         </div>

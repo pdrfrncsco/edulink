@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { XCircle } from 'lucide-react';
 import { AlertBanner, Button } from '@/components/ui';
 
 interface VerificationErrorCardProps {
@@ -22,10 +21,7 @@ export default function VerificationErrorCard({
         tone="error"
         title={networkError ? 'Erro de Ligação ao Servidor' : 'Validação Não Aprovada'}
       >
-        <div className="flex items-start gap-2">
-          <XCircle className="h-4 w-4 text-red-700 shrink-0 mt-0.5" aria-hidden="true" />
-          <span>{error || 'Cartão digital não reconhecido.'}</span>
-        </div>
+        {error || 'Cartão digital não reconhecido.'}
       </AlertBanner>
       {networkError ? (
         <Button type="button" size="lg" fullWidth onClick={onRetry}>

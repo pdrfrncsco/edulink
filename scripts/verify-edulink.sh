@@ -14,10 +14,11 @@ echo "==> [2/4] Validar configuração Docker Compose (Local + Produção)..."
 docker compose config >/dev/null
 docker compose -f docker-compose.yml -f docker-compose.prod.yml config >/dev/null
 
-echo "==> [3/4] Executar checks e suíte de testes Django..."
+echo "==> [3/4] Executar checks, migrações e suíte de testes Django..."
 (
   cd backend
   DJANGO_SETTINGS_MODULE=config.settings_local python3 manage.py check
+  DJANGO_SETTINGS_MODULE=config.settings_local python3 manage.py makemigrations --check --dry-run
   DJANGO_SETTINGS_MODULE=config.settings_local python3 manage.py test -v 2
 )
 
