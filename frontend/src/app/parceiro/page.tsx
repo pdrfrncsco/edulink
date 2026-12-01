@@ -106,9 +106,33 @@ export default function PartnerPOSPortalPage() {
     }
   };
 
+  const extractPassportJwt = (rawInput: string): string => {
+    const trimmed = rawInput.trim();
+    if (!trimmed) return '';
+    if (
+      trimmed.startsWith('http://') ||
+      trimmed.startsWith('https://') ||
+      trimmed.startsWith('/') ||
+      trimmed.includes('token=')
+    ) {
+      try {
+        const base = typeof window !== 'undefined' ? window.location.origin : 'https://edulink.ao';
+        const params = trimmed.startsWith('token=')
+          ? new URLSearchParams(trimmed)
+          : new URL(trimmed, base).searchParams;
+        const fromQuery = params.get('token')?.trim();
+        if (fromQuery) return fromQuery;
+      } catch {
+        // Fallback para enviar o valor original aparado ao backend
+      }
+    }
+    return trimmed;
+  };
+
   const handleRedeemQr = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!apiKey.trim() || !selectedOfferId || !passportToken.trim()) return;
+    const normalizedToken = extractPassportJwt(passportToken);
+    if (!apiKey.trim() || !selectedOfferId || !normalizedToken) return;
     setLoading(true);
     setFeedback(null);
     try {
@@ -120,7 +144,7 @@ export default function PartnerPOSPortalPage() {
         },
         body: JSON.stringify({
           offer_id: selectedOfferId,
-          passport_token: passportToken.trim(),
+          passport_token: normalizedToken,
         }),
       });
       const data = await res.json();
@@ -253,7 +277,7 @@ export default function PartnerPOSPortalPage() {
                     </Select>
                   )}
                 </FormField>
-                <FormField id="pos-qr-token" label="Token JWT lido no QR Code" required>
+                <FormField id="pos-qr-token" label="URL do QR Code ou Token JWT" required>
                   {({ id, describedBy }) => (
                     <Input
                       id={id}
@@ -262,7 +286,7 @@ export default function PartnerPOSPortalPage() {
                       aria-describedby={describedBy}
                       value={passportToken}
                       onChange={(e) => setPassportToken(e.target.value)}
-                      placeholder="eyJ..."
+                      placeholder="https://.../verify?token=eyJ... ou eyJ..."
                     />
                   )}
                 </FormField>

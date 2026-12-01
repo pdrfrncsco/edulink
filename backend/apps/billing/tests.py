@@ -300,3 +300,58 @@ class BillingKwanzasAndAGTTests(TestCase):
                 self.assertEqual(iban_res.json()['payment']['status'], 'CONFIRMED')
                 self.assertTrue(iban_res.json()['invoice']['invoice_number'].startswith('FT '))
 
+    def test_transfer_proof_rejected_after_confirmation_and_for_non_iban_methods(self):
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        client_a = APIClient()
+        client_a.force_authenticate(user=self.sec_a)
+        sub_res = client_a.post(
+            '/api/v1/billing/subscriptions/',
+            {'school': str(self.school_a.id), 'plan_code': 'SETUP_DIGITAL'},
+            format='json',
+        )
+        sub_id = sub_res.json()['id']
+
+        pay_iban = client_a.post(
+            '/api/v1/billing/payments/',
+            {'subscription': sub_id, 'payment_method': 'BANK_TRANSFER'},
+            format='json',
+        ).json()['id']
+        pay_mcx = client_a.post(
+            '/api/v1/billing/payments/',
+            {'subscription': sub_id, 'payment_method': 'MULTICAIXA_EXPRESS', 'customer_phone': '+244923000111'},
+            format='json',
+        ).json()['id']
+
+        with tempfile.TemporaryDirectory() as tmp_dir, override_settings(PRIVATE_STORAGE_ROOT=tmp_dir):
+            proof_mcx = SimpleUploadedFile('talao_mcx.pdf', b'%PDF-1.4\n%%EOF', content_type='application/pdf')
+            mcx_res = client_a.post(
+                f'/api/v1/billing/payments/{pay_mcx}/transfer-proof/',
+                {'file': proof_mcx},
+                format='multipart',
+            )
+            self.assertEqual(mcx_res.status_code, 400)
+
+            proof_1 = SimpleUploadedFile('talao_1.pdf', b'%PDF-1.4\n%%EOF', content_type='application/pdf')
+            up_res = client_a.post(
+                f'/api/v1/billing/payments/{pay_iban}/transfer-proof/',
+                {'file': proof_1, 'iban_proof_note': 'BAI-111'},
+                format='multipart',
+            )
+            self.assertEqual(up_res.status_code, 200)
+
+            admin_client = APIClient()
+            admin_client.force_authenticate(user=self.platform_admin)
+            with override_settings(KWANZA_SANDBOX_ENABLED=False):
+                conf_res = admin_client.post(f'/api/v1/billing/payments/{pay_iban}/confirm-iban/')
+                self.assertEqual(conf_res.status_code, 200)
+
+            proof_2 = SimpleUploadedFile('talao_2.pdf', b'%PDF-1.4\n%%EOF', content_type='application/pdf')
+            retry_res = client_a.post(
+                f'/api/v1/billing/payments/{pay_iban}/transfer-proof/',
+                {'file': proof_2, 'iban_proof_note': 'BAI-222'},
+                format='multipart',
+            )
+            self.assertEqual(retry_res.status_code, 400)
+

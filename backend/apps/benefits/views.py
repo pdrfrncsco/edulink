@@ -82,7 +82,7 @@ class BenefitRedeemAPIView(APIView):
 
     def post(self, request):
         offer_id = request.data.get('offer_id')
-        passport_token = (request.data.get('passport_token') or '').strip()
+        passport_token = _extract_passport_token(request.data.get('passport_token') or '')
         partner_key = request.META.get('HTTP_X_PARTNER_API_KEY', '').strip()
 
         offer = BenefitOffer.objects.select_related('partner').filter(
@@ -127,9 +127,9 @@ class BenefitRedeemAPIView(APIView):
             return Response({'detail': 'Conta académica inativa.'}, status=status.HTTP_403_FORBIDDEN)
 
         if offer.requires_active_enrollment:
-            latest = academic_user.enrollments.order_by('-created_at').first()
-            if latest and latest.status == Enrollment.Status.SUSPENDED:
-                return Response({'detail': 'Matrícula suspensa: benefício indisponível.'}, status=status.HTTP_403_FORBIDDEN)
+            enrollment_error = _validate_active_enrollment(academic_user, is_voucher=False)
+            if enrollment_error:
+                return enrollment_error
 
         allowed_roles = offer.partner.eligible_roles or ['STUDENT', 'TEACHER']
         if academic_user.role not in allowed_roles:
@@ -170,13 +170,59 @@ class BenefitRedemptionViewSet(viewsets.ReadOnlyModelViewSet):
         return qs.none()
 
 
+def _validate_active_enrollment(academic_user, *, is_voucher: bool = False) -> Response | None:
+    """Garante matrícula ativa para resgates ou validações POS que exigem vínculo ativo."""
+    latest = academic_user.enrollments.order_by('-created_at').first()
+    if not latest:
+        detail = (
+            'Voucher exige matrícula ativa na instituição.'
+            if is_voucher
+            else 'Benefício exige matrícula ativa na instituição.'
+        )
+        return Response({'detail': detail}, status=status.HTTP_403_FORBIDDEN)
+    if latest.status == Enrollment.Status.SUSPENDED:
+        detail = (
+            'Matrícula suspensa: voucher bloqueado.'
+            if is_voucher
+            else 'Matrícula suspensa: benefício indisponível.'
+        )
+        return Response({'detail': detail}, status=status.HTTP_403_FORBIDDEN)
+    if latest.status != Enrollment.Status.ACTIVE:
+        detail = (
+            'Vínculo académico sem matrícula ativa: voucher bloqueado.'
+            if is_voucher
+            else 'Vínculo académico sem matrícula ativa: benefício indisponível.'
+        )
+        return Response({'detail': detail}, status=status.HTTP_403_FORBIDDEN)
+    return None
+
+
+def _extract_passport_token(raw_value: str) -> str:
+    """Aceita JWT direto ou URL completa gerada pelo QR do Passaporte (/verify?token=...)."""
+    from urllib.parse import parse_qs, urlparse
+
+    token_value = (raw_value or '').strip()
+    if not token_value:
+        return ''
+    if token_value.startswith(('http://', 'https://', '/')) or 'token=' in token_value:
+        parsed = urlparse(token_value)
+        query_source = parsed.query or (token_value if 'token=' in token_value and '://' not in token_value else '')
+        extracted = parse_qs(query_source).get('token')
+        if extracted and extracted[0].strip():
+            return extracted[0].strip()
+    return token_value
+
+
 def _authenticate_partner_api_key(request) -> BenefitPartner | None:
+    import hashlib
+
     raw_key = request.META.get('HTTP_X_PARTNER_API_KEY', '').strip()
     if not raw_key:
         return None
-    for partner in BenefitPartner.objects.filter(is_active=True).exclude(partner_api_key_hash=''):
-        if partner.verify_api_key(raw_key):
-            return partner
+    digest = hashlib.sha256(raw_key.encode('utf-8')).hexdigest()
+    partner = BenefitPartner.objects.filter(is_active=True, partner_api_key_hash=digest).first()
+    if partner and partner.verify_api_key(raw_key):
+        return partner
     return None
 
 
@@ -230,12 +276,10 @@ class PartnerPOSVoucherVerifyAPIView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        latest = redemption.user.enrollments.order_by('-created_at').first()
-        if latest and latest.status == Enrollment.Status.SUSPENDED:
-            return Response(
-                {'detail': 'Matrícula suspensa: voucher bloqueado.'},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+        if redemption.offer.requires_active_enrollment:
+            enrollment_error = _validate_active_enrollment(redemption.user, is_voucher=True)
+            if enrollment_error:
+                return enrollment_error
 
         if redemption.redeemed_in_store_at is not None:
             return Response(

@@ -179,3 +179,37 @@ class ComplianceAPITests(TestCase):
         self.assertEqual(bulk_send.status_code, 200)
         self.assertEqual(bulk_send.json()['sent'], 1)
         self.assertEqual(len(mail.outbox), 2)
+
+    def test_apd_dossier_download_html_filename_fallback_and_consents_ordering(self):
+        import warnings
+
+        demo_school = School.objects.create(
+            name='Colégio Demo Luanda',
+            nif='5400001122',
+            alvara_med_mescti='Alvará 909/2026',
+            preview_slug='colegio-demo-luanda',
+            domain=None,
+            contact_email='sec@colegiodemo.ao',
+        )
+        sec_demo = get_user_model().objects.create_user(username='sec_demo_apd', password='Password123!')
+        UserProfile.objects.create(user=sec_demo, role=UserProfile.Role.SCHOOL_SECRETARY, school=demo_school)
+        dossier = APDDossier.objects.create(
+            school=demo_school,
+            director_full_name='Director Demo',
+            director_bi='00112233LA099',
+        )
+
+        demo_client = APIClient()
+        demo_client.force_authenticate(user=sec_demo)
+        dl_res = demo_client.get(f'/api/v1/compliance/dossiers/{dossier.id}/download-html/')
+        self.assertEqual(dl_res.status_code, 200)
+        disposition = dl_res['Content-Disposition']
+        self.assertNotIn('None', disposition)
+        self.assertIn(demo_school.effective_site_host, disposition)
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            consents_res = self.client.get('/api/v1/compliance/consents/')
+        self.assertEqual(consents_res.status_code, 200)
+        unordered_warnings = [w for w in caught if 'UnorderedObjectListWarning' in str(w.message)]
+        self.assertEqual(unordered_warnings, [])

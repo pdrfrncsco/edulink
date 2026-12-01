@@ -47,7 +47,11 @@ export default function AdminShell({ surfaceMode = 'admin' }: AdminShellProps) {
   if (!ws.authUser) {
     return (
       <div className="py-8 max-w-md mx-auto">
-        <AuthCard mode="secretary" onAuthenticated={ws.handleAuthenticated} />
+        <AuthCard
+          mode="secretary"
+          onAuthenticated={ws.handleAuthenticated}
+          resetNextPath={surfaceMode === 'ops' ? '/ops' : '/admin'}
+        />
       </div>
     );
   }

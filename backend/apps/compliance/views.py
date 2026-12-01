@@ -91,8 +91,9 @@ class APDDossierViewSet(TenantScopedMixin, viewsets.ModelViewSet):
     def download_html(self, request, pk=None):
         dossier = self.get_object()
         html = render_apd_dossier_html(dossier)
+        host_label = (dossier.school.domain or dossier.school.effective_site_host or 'escola').replace('"', '')
         response = HttpResponse(html, content_type='text/html; charset=utf-8')
-        response['Content-Disposition'] = f'inline; filename="dossie-apd-{dossier.school.domain}.html"'
+        response['Content-Disposition'] = f'inline; filename="dossie-apd-{host_label}.html"'
         return response
 
 
@@ -101,7 +102,7 @@ class ParentalConsentViewSet(TenantScopedMixin, viewsets.ModelViewSet):
     Gestão de Termos de Consentimento Parental (menores de idade) exigidos pela APD.
     Apenas `by_token` e `sign` são públicos para o Encarregado de Educação.
     """
-    queryset = ParentalConsent.objects.select_related('school', 'student').all()
+    queryset = ParentalConsent.objects.select_related('school', 'student').order_by('-created_at', 'id')
     serializer_class = ParentalConsentSerializer
     permission_classes = [IsPlatformAdminOrSchoolSecretary]
     filterset_fields = ['school', 'student', 'status', 'is_minor']

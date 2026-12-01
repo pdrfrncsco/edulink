@@ -265,6 +265,17 @@ class KwanzaPaymentViewSet(TenantScopedMixin, viewsets.ModelViewSet):
             response['Cache-Control'] = 'private, no-store'
             return response
 
+        if payment.payment_method != KwanzaPayment.Method.BANK_TRANSFER:
+            return Response(
+                {'detail': 'Apenas pagamentos por transferência bancária (IBAN) aceitam comprovativo.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if payment.status != KwanzaPayment.Status.PENDING:
+            return Response(
+                {'detail': 'Não é possível anexar ou substituir o comprovativo de um pagamento já processado.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         uploaded = request.FILES.get('file') or request.FILES.get('proof')
         if not uploaded:
             raise ValidationError({'file': 'Anexe o comprovativo de transferência bancária (PDF ou imagem).'})

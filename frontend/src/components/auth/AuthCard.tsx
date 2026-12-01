@@ -7,11 +7,12 @@ import { API_BASE, AuthUser, saveAuthSession } from '@/lib/auth';
 interface AuthCardProps {
   mode: 'secretary' | 'academic';
   onAuthenticated: (user: AuthUser) => void;
+  resetNextPath?: '/admin' | '/ops' | '/portal';
 }
 
 type AuthViewMode = 'login' | 'register' | 'forgot' | 'reset';
 
-export default function AuthCard({ mode, onAuthenticated }: AuthCardProps) {
+export default function AuthCard({ mode, onAuthenticated, resetNextPath }: AuthCardProps) {
   const [view, setView] = useState<AuthViewMode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,7 +52,7 @@ export default function AuthCard({ mode, onAuthenticated }: AuthCardProps) {
 
     try {
       if (view === 'forgot') {
-        const nextPath = mode === 'secretary' ? '/admin' : '/portal';
+        const nextPath = resetNextPath ?? (mode === 'secretary' ? '/admin' : '/portal');
         const res = await fetch(`${API_BASE}/auth/password-reset/request/`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

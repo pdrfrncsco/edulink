@@ -239,3 +239,58 @@ class BenefitsClubTests(TestCase):
             HTTP_X_PARTNER_API_KEY=self.partner_key,
         )
         self.assertEqual(dup_res.status_code, 409)
+
+    def test_requires_active_enrollment_blocks_missing_and_graduated_on_redeem_and_pos_validate(self):
+        # Docente sem matrícula registada não pode resgatar oferta com matrícula ativa obrigatória
+        teacher_client = APIClient()
+        teacher_client.force_authenticate(user=self.teacher_login)
+        no_enroll_res = teacher_client.post(
+            '/api/v1/benefits/redeem/',
+            {'offer_id': str(self.offer_teacher.id)},
+            format='json',
+        )
+        self.assertEqual(no_enroll_res.status_code, 403)
+
+        # Estudante resgata com matrícula ativa; após concluir (GRADUATED), perde resgate e validação POS
+        student_client = APIClient()
+        student_client.force_authenticate(user=self.student_login)
+        redeem_res = student_client.post(
+            '/api/v1/benefits/redeem/',
+            {'offer_id': str(self.offer_free.id)},
+            format='json',
+        )
+        self.assertEqual(redeem_res.status_code, 201)
+        voucher = redeem_res.json()['voucher_code']
+
+        self.student_enroll.status = Enrollment.Status.GRADUATED
+        self.student_enroll.save(update_fields=['status'])
+
+        grad_redeem = student_client.post(
+            '/api/v1/benefits/redeem/',
+            {'offer_id': str(self.offer_free.id)},
+            format='json',
+        )
+        self.assertEqual(grad_redeem.status_code, 403)
+
+        anon = APIClient()
+        grad_pos = anon.post(
+            '/api/v1/benefits/pos/validate-voucher/',
+            {'voucher_code': voucher},
+            format='json',
+            HTTP_X_PARTNER_API_KEY=self.partner_key,
+        )
+        self.assertEqual(grad_pos.status_code, 403)
+
+    def test_pos_redeem_accepts_passport_verify_url_payload(self):
+        anon = APIClient()
+        token = generate_passport_token(self.student_acc, self.student_enroll)
+        qr_url = f'https://edulink.ao/verify?token={token}'
+
+        pos_res = anon.post(
+            '/api/v1/benefits/redeem/',
+            {'offer_id': str(self.offer_free.id), 'passport_token': qr_url},
+            format='json',
+            HTTP_X_PARTNER_API_KEY=self.partner_key,
+        )
+        self.assertEqual(pos_res.status_code, 201)
+        self.assertEqual(pos_res.json()['verification_method'], BenefitRedemption.VerificationMethod.PARTNER_API)
