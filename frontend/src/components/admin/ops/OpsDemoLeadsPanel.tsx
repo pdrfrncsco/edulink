@@ -2,7 +2,15 @@
 
 import React from 'react';
 import { RefreshCw } from 'lucide-react';
-import { Button, Card, DataTable, Select, StatusBadge, type DataTableColumn } from '@/components/ui';
+import {
+  Button,
+  Card,
+  DataTable,
+  Select,
+  StatusBadge,
+  type DataTableColumn,
+  type DataTablePagination,
+} from '@/components/ui';
 import type { DemoLeadItem, DemoLeadStatus } from '../types';
 
 const LEAD_STATUS_META: Record<
@@ -18,6 +26,7 @@ const LEAD_STATUS_META: Record<
 
 interface OpsDemoLeadsPanelProps {
   leads: DemoLeadItem[];
+  pagination?: DataTablePagination;
   busyId: string | null;
   loading?: boolean;
   onRefresh: () => void;
@@ -27,6 +36,7 @@ interface OpsDemoLeadsPanelProps {
 /** Commercial pipeline table showing demo requests captured from the landing page. */
 export default function OpsDemoLeadsPanel({
   leads,
+  pagination,
   busyId,
   loading = false,
   onRefresh,
@@ -123,6 +133,7 @@ export default function OpsDemoLeadsPanel({
         data={leads}
         getRowKey={(l) => l.id}
         caption="Pedidos comerciais de demonstração EduLink"
+        pagination={pagination}
         loading={loading}
         emptyTitle="Nenhum pedido de demonstração registado"
         emptyDescription="Os pedidos submetidos na landing page surgirão aqui automaticamente."

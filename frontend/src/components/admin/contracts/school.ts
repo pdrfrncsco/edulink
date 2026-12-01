@@ -6,6 +6,27 @@ export type SetupStage =
   | 'ACTION_REQUIRED'
   | 'NOT_ELIGIBLE';
 
+export interface SchoolNoticeItem {
+  title: string;
+  body: string;
+  published_at?: string;
+  category?: 'AVISO' | 'EVENTO' | 'URGENTE';
+}
+
+export interface SchoolCalendarItem {
+  phase: string;
+  period: string;
+  audience?: string;
+  notes?: string;
+}
+
+export interface SchoolProgramItem {
+  name: string;
+  level: string;
+  shift?: string;
+  description?: string;
+}
+
 export interface School {
   id: string;
   name: string;
@@ -24,6 +45,9 @@ export interface School {
   municipality: string;
   address: string;
   about_text: string;
+  public_notices?: SchoolNoticeItem[];
+  enrollment_calendar?: SchoolCalendarItem[];
+  academic_programs?: SchoolProgramItem[];
   is_active: boolean;
   apd_notified: boolean;
   apd_dossier_number: string;

@@ -8,16 +8,33 @@ from apps.billing.models import AGTInvoice
 from .common import SAFT_XML_NAMESPACE, get_issuer_config
 
 
-def build_saft_export(school=None) -> dict:
-    """Constrói resumo estruturado SAF-T (AO) em JSON das faturas emitidas."""
-    issuer = get_issuer_config()
-    qs = AGTInvoice.objects.select_related('payment').order_by('series', 'sequence_number')
+def _filter_saft_invoices(
+    school=None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+):
+    qs = AGTInvoice.objects.select_related('payment', 'school').order_by('series', 'sequence_number')
     if school is not None:
         qs = qs.filter(school=school)
+    if start_date is not None:
+        qs = qs.filter(issue_date__date__gte=start_date)
+    if end_date is not None:
+        qs = qs.filter(issue_date__date__lte=end_date)
+    return qs
+
+
+def build_saft_export(
+    school=None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+) -> dict:
+    """Constrói resumo estruturado SAF-T (AO) em JSON das faturas emitidas."""
+    issuer = get_issuer_config()
+    qs = _filter_saft_invoices(school=school, start_date=start_date, end_date=end_date)
 
     invoices = [inv.saft_payload for inv in qs]
     total_gross = sum((inv.total_aoa for inv in qs), Decimal('0.00'))
-    return {
+    payload = {
         'AuditFileVersion': '1.01_01',
         'Country': 'AO',
         'CurrencyCode': 'AOA',
@@ -28,6 +45,13 @@ def build_saft_export(school=None) -> dict:
         'TotalGrossAOA': f'{total_gross:.2f}',
         'Invoices': invoices,
     }
+    if start_date is not None:
+        payload['StartDate'] = start_date.isoformat()
+    if end_date is not None:
+        payload['EndDate'] = end_date.isoformat()
+    if school is not None:
+        payload['SchoolId'] = str(school.id)
+    return payload
 
 
 def _append_saft_header(root: ET.Element, issuer: dict, period_start: date, period_end: date, today: date) -> None:
@@ -142,13 +166,7 @@ def build_saft_xml(
     exigida pela Administração Geral Tributária (AGT) de Angola.
     """
     issuer = get_issuer_config()
-    qs = AGTInvoice.objects.select_related('payment', 'school').order_by('series', 'sequence_number')
-    if school is not None:
-        qs = qs.filter(school=school)
-    if start_date is not None:
-        qs = qs.filter(issue_date__date__gte=start_date)
-    if end_date is not None:
-        qs = qs.filter(issue_date__date__lte=end_date)
+    qs = _filter_saft_invoices(school=school, start_date=start_date, end_date=end_date)
 
     invoices = list(qs)
     today = timezone.localdate()

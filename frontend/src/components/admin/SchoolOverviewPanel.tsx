@@ -7,6 +7,7 @@ import { STAGE_META, type SectionKey } from './navigation';
 import AccreditationReadinessCard from './onboarding/AccreditationReadinessCard';
 import SchoolDocumentsPanel from './onboarding/SchoolDocumentsPanel';
 import SchoolLogoCard from './onboarding/SchoolLogoCard';
+import SchoolSiteContentCard from './onboarding/SchoolSiteContentCard';
 import type { FeedbackState, School, SetupStage } from './types';
 
 interface SchoolOverviewPanelProps {
@@ -176,6 +177,12 @@ export default function SchoolOverviewPanel({
       </Card>
 
       <SchoolLogoCard
+        school={activeSchool}
+        onFeedback={onFeedback}
+        onSchoolUpdated={onSchoolUpdated}
+      />
+
+      <SchoolSiteContentCard
         school={activeSchool}
         onFeedback={onFeedback}
         onSchoolUpdated={onSchoolUpdated}

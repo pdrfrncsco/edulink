@@ -31,6 +31,7 @@ from .services.keycloak_service import KeycloakAdminService, KeycloakSyncError
 class LoginAPIView(APIView):
     """Autenticação de Secretaria, Professores, Alunos e Administração EduLink via JWT."""
     permission_classes = [AllowAny]
+    throttle_scope = 'auth_sensitive'
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
@@ -41,6 +42,7 @@ class LoginAPIView(APIView):
 class RegisterSecretaryAPIView(APIView):
     """Regista uma nova conta de Secretaria Escolar antes do onboarding da escola."""
     permission_classes = [AllowAny]
+    throttle_scope = 'auth_sensitive'
 
     def post(self, request):
         serializer = RegisterSecretarySerializer(data=request.data)
@@ -53,6 +55,7 @@ class RegisterSecretaryAPIView(APIView):
 class ActivateAcademicAccountAPIView(APIView):
     """Permite a um estudante/professor importado via CSV definir palavra-passe e entrar no PWA."""
     permission_classes = [AllowAny]
+    throttle_scope = 'auth_sensitive'
 
     def post(self, request):
         serializer = ActivateAcademicAccountSerializer(data=request.data)
@@ -64,6 +67,7 @@ class ActivateAcademicAccountAPIView(APIView):
 class PasswordResetRequestAPIView(APIView):
     """Envia instruções de redefinição de palavra-passe por e-mail sem expor se a conta existe."""
     permission_classes = [AllowAny]
+    throttle_scope = 'auth_sensitive'
 
     def post(self, request):
         serializer = PasswordResetRequestSerializer(data=request.data)
@@ -83,6 +87,7 @@ class PasswordResetRequestAPIView(APIView):
 class PasswordResetConfirmAPIView(APIView):
     """Confirma o token de redefinição e atualiza a palavra-passe do utilizador."""
     permission_classes = [AllowAny]
+    throttle_scope = 'auth_sensitive'
 
     def post(self, request):
         serializer = PasswordResetConfirmSerializer(data=request.data)

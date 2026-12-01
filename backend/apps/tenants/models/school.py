@@ -121,6 +121,24 @@ class School(UUIDModel, TimeStampedModel):
         verbose_name='Texto Sobre a Instituição',
         help_text='Apresentação institucional exibida no site público'
     )
+    public_notices = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name='Avisos Públicos do Site',
+        help_text='Lista de avisos exibidos no portal público da escola (título, descrição, data, categoria)'
+    )
+    enrollment_calendar = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name='Calendário de Matrículas',
+        help_text='Fases e datas de matrículas exibidas às famílias no site público'
+    )
+    academic_programs = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name='Oferta Formativa',
+        help_text='Cursos, classes ou programas académicos exibidos no site público'
+    )
 
     dns_status = models.CharField(
         max_length=20,

@@ -397,6 +397,8 @@ class AGTInvoiceViewSet(TenantScopedMixin, viewsets.ReadOnlyModelViewSet):
         export_format = (request.query_params.get('export_format') or 'json').strip().lower()
         start_date = _parse_iso_date(request.query_params.get('start_date'), 'start_date')
         end_date = _parse_iso_date(request.query_params.get('end_date'), 'end_date')
+        if start_date and end_date and start_date > end_date:
+            raise ValidationError({'end_date': 'A data final não pode ser anterior à data inicial.'})
         school_id = (request.query_params.get('school') or '').strip()
 
         school = None
@@ -411,4 +413,4 @@ class AGTInvoiceViewSet(TenantScopedMixin, viewsets.ReadOnlyModelViewSet):
             response['Content-Disposition'] = f'attachment; filename="{filename}"'
             return response
 
-        return Response(build_saft_export(school=school))
+        return Response(build_saft_export(school=school, start_date=start_date, end_date=end_date))

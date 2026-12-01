@@ -1,12 +1,20 @@
 'use client';
 
 import React, { useRef } from 'react';
-import { Button, CopyButton, DataTable, StatusBadge, type DataTableColumn } from '@/components/ui';
+import {
+  Button,
+  CopyButton,
+  DataTable,
+  StatusBadge,
+  type DataTableColumn,
+  type DataTablePagination,
+} from '@/components/ui';
 import { formatAOA } from '@/lib/formatters';
 import type { ExtendedPayment } from './types';
 
 interface PaymentsTableProps {
   payments: ExtendedPayment[];
+  pagination?: DataTablePagination;
   isPlatformAdmin: boolean;
   busy: boolean;
   fetching?: boolean;
@@ -19,6 +27,7 @@ interface PaymentsTableProps {
 /** Ledger of Kwanza payment references, IBAN transfer proofs, and AGT settlement state. */
 export default function PaymentsTable({
   payments,
+  pagination,
   isPlatformAdmin,
   busy,
   fetching = false,
@@ -148,6 +157,7 @@ export default function PaymentsTable({
       data={payments}
       getRowKey={(pay) => pay.id}
       caption="Pagamentos em Kwanzas"
+      pagination={pagination}
       loading={fetching}
     />
   );

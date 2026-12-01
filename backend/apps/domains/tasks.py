@@ -44,3 +44,26 @@ def verify_dns_propagation_task(domain_config_id: str):
     if not domain_config:
         return None
     return check_domain_propagation(domain_config)
+
+
+@shared_task
+def verify_pending_dns_propagations_task():
+    """Tarefa agendada (Celery Beat) para verificar propagação DNS de domínios pendentes."""
+    pending_configs = (
+        DomainConfiguration.objects.select_related('school')
+        .filter(
+            school__is_active=True,
+            registrar_status__in=[
+                DomainConfiguration.RegistrarStatus.PENDING_DNS_AO,
+                DomainConfiguration.RegistrarStatus.NAMESERVERS_DELEGATED,
+            ],
+        )
+        .exclude(school__domain__isnull=True)
+        .exclude(school__domain='')
+    )
+
+    queued = 0
+    for cfg in pending_configs:
+        verify_dns_propagation_task.delay(str(cfg.id))
+        queued += 1
+    return {'queued_domains': queued}

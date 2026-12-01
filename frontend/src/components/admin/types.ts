@@ -7,6 +7,9 @@ export type {
   DemoLeadStatus,
   OnboardingDocumentItem,
   School,
+  SchoolCalendarItem,
+  SchoolNoticeItem,
+  SchoolProgramItem,
   SetupStage,
   SystemHealthSnapshot,
 } from './contracts/school';

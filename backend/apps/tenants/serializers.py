@@ -116,10 +116,43 @@ class SchoolPublicSerializer(serializers.ModelSerializer):
             'municipality',
             'address',
             'about_text',
+            'public_notices',
+            'enrollment_calendar',
+            'academic_programs',
             'apd_notified',
             'apd_dossier_number',
             'is_active',
         ]
+
+
+def _normalize_site_items(
+    value,
+    *,
+    field_label: str,
+    required_key: str,
+    allowed_fields: dict[str, int],
+    max_items: int,
+) -> list[dict]:
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise serializers.ValidationError(f'{field_label} deve ser uma lista.')
+    if len(value) > max_items:
+        raise serializers.ValidationError(f'{field_label} aceita no máximo {max_items} itens.')
+    cleaned = []
+    for idx, entry in enumerate(value, start=1):
+        if not isinstance(entry, dict):
+            raise serializers.ValidationError(f'Item #{idx} de {field_label} inválido.')
+        normalized = {}
+        for key, max_len in allowed_fields.items():
+            raw_val = entry.get(key, '')
+            normalized[key] = (str(raw_val).strip() if raw_val is not None else '')[:max_len]
+        if not normalized.get(required_key):
+            raise serializers.ValidationError(
+                f'Item #{idx} de {field_label} requer preenchimento de "{required_key}".'
+            )
+        cleaned.append(normalized)
+    return cleaned
 
 
 class SchoolSerializer(serializers.ModelSerializer):
@@ -138,6 +171,37 @@ class SchoolSerializer(serializers.ModelSerializer):
     class Meta:
         model = School
         exclude = ['logo_file']
+
+    def validate_public_notices(self, value):
+        items = _normalize_site_items(
+            value,
+            field_label='Avisos públicos',
+            required_key='title',
+            allowed_fields={'title': 120, 'body': 800, 'published_at': 20, 'category': 20},
+            max_items=12,
+        )
+        for item in items:
+            if item['category'] not in ('AVISO', 'EVENTO', 'URGENTE'):
+                item['category'] = 'AVISO'
+        return items
+
+    def validate_enrollment_calendar(self, value):
+        return _normalize_site_items(
+            value,
+            field_label='Calendário de matrículas',
+            required_key='phase',
+            allowed_fields={'phase': 120, 'period': 80, 'audience': 120, 'notes': 300},
+            max_items=12,
+        )
+
+    def validate_academic_programs(self, value):
+        return _normalize_site_items(
+            value,
+            field_label='Oferta formativa',
+            required_key='name',
+            allowed_fields={'name': 120, 'level': 80, 'shift': 80, 'description': 400},
+            max_items=20,
+        )
 
     def get_total_students(self, obj):
         return obj.academic_users.filter(role='STUDENT').count()

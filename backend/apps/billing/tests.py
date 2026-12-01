@@ -252,6 +252,27 @@ class BillingKwanzasAndAGTTests(TestCase):
         xml_body = xml_res.content.decode('utf-8')
         self.assertIn('<AuditFileVersion>1.01_01</AuditFileVersion>', xml_body)
 
+        # Filtro por intervalo de datas em JSON e XML + validação start_date <= end_date
+        from django.utils import timezone
+        today_iso = timezone.localdate().isoformat()
+        filtered_json = admin_client.get(
+            f'/api/v1/billing/invoices/saft-export/?school={self.school_a.id}&start_date={today_iso}&end_date={today_iso}'
+        )
+        self.assertEqual(filtered_json.status_code, 200)
+        self.assertEqual(filtered_json.json()['NumberOfEntries'], 1)
+        self.assertEqual(filtered_json.json()['StartDate'], today_iso)
+
+        empty_range_json = admin_client.get(
+            f'/api/v1/billing/invoices/saft-export/?school={self.school_a.id}&start_date=2020-01-01&end_date=2020-01-31'
+        )
+        self.assertEqual(empty_range_json.status_code, 200)
+        self.assertEqual(empty_range_json.json()['NumberOfEntries'], 0)
+
+        invalid_range = admin_client.get(
+            '/api/v1/billing/invoices/saft-export/?start_date=2026-12-31&end_date=2026-01-01'
+        )
+        self.assertEqual(invalid_range.status_code, 400)
+
     def test_iban_transfer_proof_upload_and_admin_reconciliation(self):
         import tempfile
         from django.core.files.uploadedfile import SimpleUploadedFile
@@ -354,4 +375,101 @@ class BillingKwanzasAndAGTTests(TestCase):
                 format='multipart',
             )
             self.assertEqual(retry_res.status_code, 400)
+
+    def test_celery_expire_pending_payments_preserves_uploaded_iban_proofs(self):
+        from datetime import timedelta
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.utils import timezone
+        import tempfile
+        from apps.billing.tasks import expire_pending_kwanza_payments_task
+
+        sub = SchoolSubscription.objects.create(
+            school=self.school_a,
+            plan_code=SchoolSubscription.PlanCode.ESSENCIAL,
+        )
+        old_dt = timezone.now() - timedelta(hours=60)
+
+        stale_mcx = KwanzaPayment.objects.create(
+            school=self.school_a,
+            subscription=sub,
+            reference='MCX-EXPIRE-01',
+            payment_method=KwanzaPayment.Method.MULTICAIXA_EXPRESS,
+            amount_aoa=Decimal('240000.00'),
+            description='Pendente antigo MCX',
+        )
+        fresh_mcx = KwanzaPayment.objects.create(
+            school=self.school_a,
+            subscription=sub,
+            reference='MCX-FRESH-01',
+            payment_method=KwanzaPayment.Method.MULTICAIXA_EXPRESS,
+            amount_aoa=Decimal('240000.00'),
+            description='Pendente recente MCX',
+        )
+
+        with tempfile.TemporaryDirectory() as tmp_dir, override_settings(PRIVATE_STORAGE_ROOT=tmp_dir):
+            proof = SimpleUploadedFile('talao.pdf', b'%PDF-1.4\n%%EOF', content_type='application/pdf')
+            iban_with_proof = KwanzaPayment.objects.create(
+                school=self.school_a,
+                subscription=sub,
+                reference='IBAN-PROOF-01',
+                payment_method=KwanzaPayment.Method.BANK_TRANSFER,
+                amount_aoa=Decimal('240000.00'),
+                description='IBAN com comprovativo',
+                transfer_proof=proof,
+            )
+            KwanzaPayment.objects.filter(id__in=[stale_mcx.id, iban_with_proof.id]).update(created_at=old_dt)
+
+            result = expire_pending_kwanza_payments_task()
+            self.assertEqual(result['expired_payments'], 1)
+
+            stale_mcx.refresh_from_db()
+            fresh_mcx.refresh_from_db()
+            iban_with_proof.refresh_from_db()
+            self.assertEqual(stale_mcx.status, KwanzaPayment.Status.EXPIRED)
+            self.assertEqual(fresh_mcx.status, KwanzaPayment.Status.PENDING)
+            self.assertEqual(iban_with_proof.status, KwanzaPayment.Status.PENDING)
+
+    def test_celery_subscription_renewal_reminders_deduplicates_within_7_days(self):
+        from datetime import timedelta
+        from django.core import mail
+        from django.utils import timezone
+        from apps.billing.tasks import send_subscription_renewal_reminders_task
+        from apps.tenants.models import PlatformAuditLog
+
+        now = timezone.now()
+        expiring_sub = SchoolSubscription.objects.create(
+            school=self.school_a,
+            plan_code=SchoolSubscription.PlanCode.PRO,
+            annual_price_aoa=Decimal('480000.00'),
+            status=SchoolSubscription.Status.ACTIVE,
+            starts_at=now - timedelta(days=355),
+            expires_at=now + timedelta(days=10),
+        )
+        # Setup único (ONE_TIME) não deve receber lembrete de renovação anual
+        SchoolSubscription.objects.create(
+            school=self.school_b,
+            plan_code=SchoolSubscription.PlanCode.SETUP_DIGITAL,
+            annual_price_aoa=Decimal('150000.00'),
+            status=SchoolSubscription.Status.ACTIVE,
+            starts_at=now - timedelta(days=355),
+            expires_at=now + timedelta(days=10),
+        )
+
+        mail.outbox.clear()
+        first = send_subscription_renewal_reminders_task()
+        self.assertEqual(first['reminded'], 1)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn(self.school_a.name, mail.outbox[0].subject)
+        self.assertTrue(
+            PlatformAuditLog.objects.filter(
+                action='SUBSCRIPTION_RENEWAL_REMINDER',
+                target_id=str(expiring_sub.id),
+            ).exists()
+        )
+
+        # Segunda execução imediata deve deduplicar
+        second = send_subscription_renewal_reminders_task()
+        self.assertEqual(second['reminded'], 0)
+        self.assertEqual(second['skipped_recent'], 1)
+        self.assertEqual(len(mail.outbox), 1)
 

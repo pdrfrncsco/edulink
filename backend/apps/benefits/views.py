@@ -79,6 +79,7 @@ class BenefitRedeemAPIView(APIView):
     2) Via POS Parceiro (cabeçalho X-Partner-Api-Key + passport_token QR Code)
     """
     permission_classes = [AllowAny]
+    throttle_scope = 'partner_pos'
 
     def post(self, request):
         offer_id = request.data.get('offer_id')
@@ -230,6 +231,7 @@ class PartnerPOSPortalAPIView(APIView):
     """Sessão POS autenticada por `X-Partner-Api-Key` para balcões locais (/parceiro)."""
 
     permission_classes = [AllowAny]
+    throttle_scope = 'partner_pos'
 
     def get(self, request):
         partner = _authenticate_partner_api_key(request)
@@ -251,6 +253,7 @@ class PartnerPOSVoucherVerifyAPIView(APIView):
     """Valida e marca uso único em loja física de um voucher EDULINK-XXXX emitido no Portal."""
 
     permission_classes = [AllowAny]
+    throttle_scope = 'partner_pos'
 
     def post(self, request):
         partner = _authenticate_partner_api_key(request)

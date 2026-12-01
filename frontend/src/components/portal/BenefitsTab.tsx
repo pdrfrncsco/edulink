@@ -1,11 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertBanner,
   Button,
   Card,
-  CopyButton,
   EmptyState,
   FormField,
   Input,
@@ -14,16 +13,13 @@ import {
 } from '@/components/ui';
 import { authFetch } from '@/lib/auth';
 import { formatAOA } from '@/lib/formatters';
-import type { CatalogOffer, PaymentChannel } from './types';
-
-interface RedemptionItem {
-  id: string;
-  offer_title: string;
-  partner_name: string;
-  voucher_code: string;
-  status: string;
-  redeemed_at: string;
-}
+import BenefitsWalletPanel from './BenefitsWalletPanel';
+import type {
+  CatalogOffer,
+  PaymentChannel,
+  RedemptionItem,
+  StudentPaymentItem,
+} from './types';
 
 interface BenefitsTabProps {
   offers: CatalogOffer[];
@@ -32,7 +28,7 @@ interface BenefitsTabProps {
   onGoToApps: () => void;
 }
 
-/** Angola Benefits Club offers and Kwanza (MCX / KWiK) checkout panel. */
+/** Angola Benefits Club offers, Kwanza (MCX / KWiK) checkout, and student voucher/payment wallet. */
 export default function BenefitsTab({
   offers,
   isSuspended,
@@ -46,21 +42,34 @@ export default function BenefitsTab({
   const [payMethod, setPayMethod] = useState<PaymentChannel>('MULTICAIXA_EXPRESS');
   const [payPhone, setPayPhone] = useState('');
   const [vouchers, setVouchers] = useState<RedemptionItem[]>([]);
+  const [payments, setPayments] = useState<StudentPaymentItem[]>([]);
+  const [walletLoading, setWalletLoading] = useState(false);
 
-  const loadRedemptions = async () => {
+  const loadWallet = useCallback(async () => {
+    setWalletLoading(true);
     try {
-      const res = await authFetch('/benefits/redemptions/');
-      if (!res.ok) return;
-      const data = await res.json();
-      setVouchers(Array.isArray(data) ? data : data.results || []);
+      const [redRes, payRes] = await Promise.all([
+        authFetch('/benefits/redemptions/'),
+        authFetch('/billing/payments/'),
+      ]);
+      if (redRes.ok) {
+        const redData = await redRes.json();
+        setVouchers(Array.isArray(redData) ? redData : redData.results || []);
+      }
+      if (payRes.ok) {
+        const payData = await payRes.json();
+        setPayments(Array.isArray(payData) ? payData : payData.results || []);
+      }
     } catch {
-      // Offline fallback: keep existing vouchers list.
+      // Offline fallback: keep previously loaded wallet items.
+    } finally {
+      setWalletLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadRedemptions();
-  }, []);
+    loadWallet();
+  }, [loadWallet]);
 
   const handleRedeemFreeOffer = async (offer: CatalogOffer) => {
     setRedeemingId(offer.id);
@@ -77,7 +86,7 @@ export default function BenefitsTab({
       setBenefitNotice(
         `Voucher ${redeemData.voucher_code} emitido para ${offer.partner_name} (${offer.title}).`
       );
-      loadRedemptions();
+      loadWallet();
     } catch (err: any) {
       setBenefitError(err.message || 'Falha ao processar vantagem.');
     } finally {
@@ -117,6 +126,7 @@ export default function BenefitsTab({
       );
       setCheckoutOffer(null);
       setPayPhone('');
+      loadWallet();
     } catch (err: any) {
       setBenefitError(err.message || 'Falha ao iniciar pagamento.');
     } finally {
@@ -260,30 +270,12 @@ export default function BenefitsTab({
         </ul>
       )}
 
-      {vouchers.length > 0 && (
-        <div className="border-t border-stone-100 pt-3 space-y-2">
-          <h3 className="text-[11px] font-bold uppercase tracking-wider text-stone-600">
-            Os Meus Vouchers Emitidos ({vouchers.length})
-          </h3>
-          <ul className="space-y-1.5">
-            {vouchers.slice(0, 5).map((v) => (
-              <li
-                key={v.id}
-                className="rounded-xl bg-stone-50 border border-stone-200 px-3 py-2 flex items-center justify-between gap-2"
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-stone-900 truncate">{v.partner_name}</p>
-                  <p className="text-[11px] text-stone-500 truncate">{v.offer_title}</p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <code className="text-xs font-mono font-bold text-teal-800">{v.voucher_code}</code>
-                  <CopyButton value={v.voucher_code} label="Copiar" copiedLabel="Copiado" size="sm" />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <BenefitsWalletPanel
+        vouchers={vouchers}
+        payments={payments}
+        loading={walletLoading}
+        onRefresh={loadWallet}
+      />
     </Card>
   );
 }

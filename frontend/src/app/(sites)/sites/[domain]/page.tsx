@@ -2,6 +2,7 @@ import React from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import SchoolAccreditationSection from '@/components/sites/SchoolAccreditationSection';
+import SchoolCommunitySection from '@/components/sites/SchoolCommunitySection';
 import SchoolEcosystemGrid from '@/components/sites/SchoolEcosystemGrid';
 import SchoolSiteFooter from '@/components/sites/SchoolSiteFooter';
 import SchoolSiteHeader from '@/components/sites/SchoolSiteHeader';
@@ -100,6 +101,8 @@ export default async function SchoolSitePage({
           portalUrl={portalUrl}
           privacyHref={privacyHref}
         />
+
+        <SchoolCommunitySection school={school} brandColor={brandColor} />
 
         <SchoolEcosystemGrid
           mailDomain={school.domain || effectiveHost}

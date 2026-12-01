@@ -18,7 +18,7 @@ export { AlertBanner, type AlertBannerProps, type AlertTone } from './AlertBanne
 export { Modal, ConfirmModal, type ModalProps, type ModalSize, type ConfirmModalProps } from './Modal';
 export { Skeleton, SkeletonCard, type SkeletonProps } from './Skeleton';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
-export { DataTable, type DataTableProps, type DataTableColumn } from './DataTable';
+export { DataTable, type DataTableProps, type DataTableColumn, type DataTablePagination } from './DataTable';
 export {
   FormField,
   Input,

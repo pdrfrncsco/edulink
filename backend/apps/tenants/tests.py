@@ -464,6 +464,101 @@ class Sprint2OnboardingPipelineDomainNullTests(TestCase):
         self.assertEqual(body['database']['status'], 'ok')
         self.assertTrue(body['private_storage']['writable'])
         self.assertIn('poll-active-school-erps-every-15m', body['celery_beat_tasks'])
+        self.assertIn('expire-pending-kwanza-payments-hourly', body['celery_beat_tasks'])
+        self.assertIn('remind-expiring-subscriptions-daily', body['celery_beat_tasks'])
+        self.assertIn('verify-pending-dns-propagation-hourly', body['celery_beat_tasks'])
+        self.assertIn('alert-cloud-integration-errors-hourly', body['celery_beat_tasks'])
         self.assertIn('pending_documents', body['queues'])
         self.assertIn('pending_iban_proofs', body['queues'])
+
+    def test_celery_cloud_integration_error_alert_deduplicates_24h(self):
+        from django.core import mail
+        from apps.tenants.models import CloudIntegration, PlatformAuditLog
+        from apps.tenants.tasks import alert_cloud_integration_errors_task
+
+        ci = CloudIntegration(
+            school=self.school,
+            provider=CloudIntegration.Provider.GOOGLE,
+            sync_enabled=True,
+            sync_status=CloudIntegration.SyncStatus.ERROR,
+            last_error_message='Quota de utilizadores excedida no Google Workspace.',
+        )
+        ci.set_credentials({'sandbox': True})
+        ci.save()
+
+        mail.outbox.clear()
+        first = alert_cloud_integration_errors_task()
+        self.assertEqual(first['alerted'], 1)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('Quota de utilizadores excedida', mail.outbox[0].body)
+        self.assertTrue(
+            PlatformAuditLog.objects.filter(
+                action='CLOUD_INTEGRATION_ERROR_ALERT',
+                target_id=str(ci.id),
+            ).exists()
+        )
+
+        second = alert_cloud_integration_errors_task()
+        self.assertEqual(second['alerted'], 0)
+        self.assertEqual(second['skipped_recent'], 1)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_secretary_can_edit_public_site_content_and_exposed_by_domain(self):
+        sec_client = APIClient()
+        sec_client.force_authenticate(user=self.secretary)
+
+        patch_res = sec_client.patch(
+            f'/api/v1/tenants/schools/{self.school.id}/',
+            {
+                'about_text': 'Excelência educativa em Luanda.',
+                'phone': '+244 923 555 000',
+                'is_active': False,  # deve permanecer ignorado pela regra multi-tenant
+                'public_notices': [
+                    {
+                        'title': 'Reunião de Encarregados',
+                        'body': 'Sábado às 09h00 no anfiteatro.',
+                        'published_at': '2026-03-14',
+                        'category': 'EVENTO',
+                    }
+                ],
+                'enrollment_calendar': [
+                    {
+                        'phase': 'Confirmação de Matrículas',
+                        'period': '15/01 a 10/02',
+                        'audience': 'Alunos internos',
+                        'notes': 'Trazer BI atualizado.',
+                    }
+                ],
+                'academic_programs': [
+                    {
+                        'name': 'Ciências Físicas e Biológicas',
+                        'level': '10ª à 12ª Classe',
+                        'shift': 'Manhã / Tarde',
+                        'description': 'Preparação pré-universitária em saúde e engenharia.',
+                    }
+                ],
+            },
+            format='json',
+        )
+        self.assertEqual(patch_res.status_code, 200)
+        self.school.refresh_from_db()
+        self.assertTrue(self.school.is_active)
+        self.assertEqual(len(self.school.public_notices), 1)
+        self.assertEqual(self.school.enrollment_calendar[0]['phase'], 'Confirmação de Matrículas')
+        self.assertEqual(self.school.academic_programs[0]['name'], 'Ciências Físicas e Biológicas')
+
+        bad_res = sec_client.patch(
+            f'/api/v1/tenants/schools/{self.school.id}/',
+            {'public_notices': [{'body': 'Sem título'}]},
+            format='json',
+        )
+        self.assertEqual(bad_res.status_code, 400)
+
+        anon = APIClient()
+        pub_res = anon.get(f'/api/v1/tenants/by-domain/?domain={self.school.effective_site_host}')
+        self.assertEqual(pub_res.status_code, 200)
+        pub_data = pub_res.json()
+        self.assertEqual(pub_data['public_notices'][0]['title'], 'Reunião de Encarregados')
+        self.assertEqual(pub_data['enrollment_calendar'][0]['period'], '15/01 a 10/02')
+        self.assertEqual(pub_data['academic_programs'][0]['level'], '10ª à 12ª Classe')
 

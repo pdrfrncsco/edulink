@@ -32,6 +32,8 @@ export default function DirectoryTab({
   onDirectoryUpdated,
 }: DirectoryTabProps) {
   const [users, setUsers] = useState<AcademicUser[]>([]);
+  const [usersPage, setUsersPage] = useState(1);
+  const [usersTotal, setUsersTotal] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(Boolean(schoolId));
@@ -39,18 +41,25 @@ export default function DirectoryTab({
   const [addUserOpen, setAddUserOpen] = useState(false);
   const [promoteYearOpen, setPromoteYearOpen] = useState(false);
 
-  const loadUsers = async () => {
+  const loadUsers = async (nextPage = usersPage) => {
     if (!schoolId) {
       setUsers([]);
+      setUsersTotal(0);
+      setUsersPage(1);
       setFetching(false);
       return;
     }
     setFetching(true);
     try {
-      const qs = new URLSearchParams({ school: schoolId });
+      const qs = new URLSearchParams({ school: schoolId, page: String(nextPage) });
       if (searchQuery.trim()) qs.set('search', searchQuery.trim());
-      const data = await apiJson<{ results: AcademicUser[] }>(`/directory/users/?${qs.toString()}`);
-      setUsers(data.results || []);
+      const data = await apiJson<{ count?: number; results: AcademicUser[] }>(
+        `/directory/users/?${qs.toString()}`
+      );
+      const rows = data.results || [];
+      setUsers(rows);
+      setUsersTotal(data.count ?? rows.length);
+      setUsersPage(nextPage);
     } catch (err: any) {
       onFeedback({ type: 'error', message: err.message });
     } finally {
@@ -59,7 +68,7 @@ export default function DirectoryTab({
   };
 
   useEffect(() => {
-    loadUsers();
+    loadUsers(1);
   }, [schoolId]);
 
   const executeEnrollmentStatusChange = async (
@@ -265,13 +274,13 @@ export default function DirectoryTab({
       <Card padding="lg" className="space-y-4">
         <DirectoryToolbar
           schoolId={schoolId}
-          userCount={users.length}
+          userCount={usersTotal || users.length}
           searchQuery={searchQuery}
           loading={loading}
           onChangeSearchQuery={setSearchQuery}
           onSearchSubmit={(e) => {
             e.preventDefault();
-            loadUsers();
+            loadUsers(1);
           }}
           onSendBulkInvites={handleBulkActivationInvites}
           onOpenAddUser={() => setAddUserOpen(true)}
@@ -304,6 +313,12 @@ export default function DirectoryTab({
           getRowKey={(u) => u.id}
           caption="Lista de estudantes e professores da escola"
           labelledBy="directory-table-caption"
+          pagination={{
+            page: usersPage,
+            pageSize: 50,
+            totalCount: usersTotal,
+            onPageChange: (nextPage) => loadUsers(nextPage),
+          }}
           loading={fetching}
           emptyTitle={
             schoolId

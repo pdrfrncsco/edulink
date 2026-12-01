@@ -332,3 +332,39 @@ class MultiTenantAuthAndIsolationTests(TestCase):
             format='json',
         )
         self.assertEqual(login_res.status_code, 200)
+
+    def test_public_endpoints_rate_limiting_enforced(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        anon = APIClient()
+
+        # /auth/login/ tem limite auth_sensitive = 20/min
+        for idx in range(20):
+            res = anon.post('/api/v1/auth/login/', {}, format='json')
+            self.assertNotEqual(res.status_code, 429, f'Bloqueado antes do limite na chamada {idx + 1}')
+        throttled_auth = anon.post('/api/v1/auth/login/', {}, format='json')
+        self.assertEqual(throttled_auth.status_code, 429)
+
+        # /tenants/demo-leads/ POST tem limite public_lead = 10/hour, sem afetar GET do admin
+        cache.clear()
+        for idx in range(10):
+            res = anon.post('/api/v1/tenants/demo-leads/', {}, format='json')
+            self.assertNotEqual(res.status_code, 429, f'Lead bloqueado antes do limite na chamada {idx + 1}')
+        throttled_lead = anon.post('/api/v1/tenants/demo-leads/', {}, format='json')
+        self.assertEqual(throttled_lead.status_code, 429)
+
+        admin_user = get_user_model().objects.create_user(username='admin_throttle', password='Password123!')
+        UserProfile.objects.create(user=admin_user, role=UserProfile.Role.PLATFORM_ADMIN)
+        admin_client = APIClient()
+        admin_client.force_authenticate(user=admin_user)
+        self.assertEqual(admin_client.get('/api/v1/tenants/demo-leads/').status_code, 200)
+
+        # /passport/verify/ tem limite passport_verify = 60/min
+        cache.clear()
+        for idx in range(60):
+            res = anon.get('/api/v1/passport/verify/')
+            self.assertNotEqual(res.status_code, 429, f'Verify bloqueado antes do limite na chamada {idx + 1}')
+        throttled_verify = anon.get('/api/v1/passport/verify/')
+        self.assertEqual(throttled_verify.status_code, 429)

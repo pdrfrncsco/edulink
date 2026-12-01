@@ -20,6 +20,7 @@ from apps.core.permissions import (
     get_user_profile,
     is_platform_admin,
 )
+from apps.core.throttling import ActionScopedThrottleMixin
 from .models import CloudIntegration, DemoLead, OnboardingDocument, PlatformAuditLog, School
 from .serializers import (
     CloudIntegrationSerializer,
@@ -467,13 +468,14 @@ class SchoolLogoView(APIView):
         return Response({'detail': 'Logótipo removido.'}, status=status.HTTP_200_OK)
 
 
-class DemoLeadViewSet(viewsets.ModelViewSet):
+class DemoLeadViewSet(ActionScopedThrottleMixin, viewsets.ModelViewSet):
     """
     Captura pública de pedidos de demonstração comercial (POST AllowAny)
     e gestão/acompanhamento restrito à equipa EduLink (PLATFORM_ADMIN).
     """
 
     queryset = DemoLead.objects.all()
+    action_throttle_scopes = {'create': 'public_lead'}
 
     def get_permissions(self):
         if self.action == 'create':

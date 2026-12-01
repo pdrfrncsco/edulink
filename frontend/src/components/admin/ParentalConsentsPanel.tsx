@@ -10,6 +10,7 @@ import {
   DataTable,
   StatusBadge,
   type DataTableColumn,
+  type DataTablePagination,
 } from '@/components/ui';
 import { openProtectedHtml } from '@/lib/auth';
 import ConsentRowActions from './compliance/ConsentRowActions';
@@ -18,6 +19,7 @@ import { apiJson, type FeedbackState, type ParentalConsent } from './types';
 interface ParentalConsentsPanelProps {
   schoolId: string;
   consents: ParentalConsent[];
+  pagination?: DataTablePagination;
   loading: boolean;
   fetching?: boolean;
   onSetLoading: (loading: boolean) => void;
@@ -29,6 +31,7 @@ interface ParentalConsentsPanelProps {
 export default function ParentalConsentsPanel({
   schoolId,
   consents,
+  pagination,
   loading,
   fetching = false,
   onSetLoading,
@@ -218,7 +221,7 @@ export default function ParentalConsentsPanel({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h3 id="consents-table-caption" className="text-base font-bold text-stone-900">
-            Termos de Consentimento Parental ({consents.length})
+            Termos de Consentimento Parental ({pagination?.totalCount || consents.length})
           </h3>
           <p className="text-xs text-stone-500">
             Envie o link de assinatura digital ao Encarregado de Educação ou imprima o termo em
@@ -252,6 +255,7 @@ export default function ParentalConsentsPanel({
         getRowKey={(c) => c.id}
         caption="Lista de termos de consentimento parental"
         labelledBy="consents-table-caption"
+        pagination={pagination}
         loading={fetching}
         emptyTitle="Nenhum termo gerado ainda"
         emptyDescription='Clique em "Gerar Termos em Lote" para criar autorizações parentais para os estudantes.'

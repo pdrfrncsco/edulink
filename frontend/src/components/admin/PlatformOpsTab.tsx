@@ -45,7 +45,11 @@ export default function PlatformOpsTab({
   const isLocalHostBrowser = useIsLocalHost();
   const [profiles, setProfiles] = useState<AdminUserProfile[]>([]);
   const [demoLeads, setDemoLeads] = useState<DemoLeadItem[]>([]);
+  const [leadsPage, setLeadsPage] = useState(1);
+  const [leadsTotal, setLeadsTotal] = useState(0);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditTotal, setAuditTotal] = useState(0);
   const [systemHealth, setSystemHealth] = useState<SystemHealthSnapshot | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [fetchingProfiles, setFetchingProfiles] = useState(true);
@@ -74,13 +78,21 @@ export default function PlatformOpsTab({
     }
   };
 
-  const loadDemoLeads = async () => {
+  const loadDemoLeads = async (nextPage = leadsPage) => {
     setFetchingLeads(true);
     try {
-      const data = await apiJson<{ results?: DemoLeadItem[] } | DemoLeadItem[]>(
-        '/tenants/demo-leads/'
+      const data = await apiJson<{ count?: number; results?: DemoLeadItem[] } | DemoLeadItem[]>(
+        `/tenants/demo-leads/?page=${nextPage}`
       );
-      setDemoLeads(Array.isArray(data) ? data : data.results || []);
+      if (Array.isArray(data)) {
+        setDemoLeads(data);
+        setLeadsTotal(data.length);
+      } else {
+        const rows = data.results || [];
+        setDemoLeads(rows);
+        setLeadsTotal(data.count ?? rows.length);
+      }
+      setLeadsPage(nextPage);
     } catch {
       setDemoLeads([]);
     } finally {
@@ -88,13 +100,21 @@ export default function PlatformOpsTab({
     }
   };
 
-  const loadAuditLogs = async () => {
+  const loadAuditLogs = async (nextPage = auditPage) => {
     setFetchingAuditLogs(true);
     try {
-      const data = await apiJson<{ results?: AuditLogItem[] } | AuditLogItem[]>(
-        '/tenants/audit-logs/'
+      const data = await apiJson<{ count?: number; results?: AuditLogItem[] } | AuditLogItem[]>(
+        `/tenants/audit-logs/?page=${nextPage}`
       );
-      setAuditLogs(Array.isArray(data) ? data : data.results || []);
+      if (Array.isArray(data)) {
+        setAuditLogs(data);
+        setAuditTotal(data.length);
+      } else {
+        const rows = data.results || [];
+        setAuditLogs(rows);
+        setAuditTotal(data.count ?? rows.length);
+      }
+      setAuditPage(nextPage);
     } catch {
       setAuditLogs([]);
     } finally {
@@ -338,16 +358,28 @@ export default function PlatformOpsTab({
 
       <OpsDemoLeadsPanel
         leads={demoLeads}
+        pagination={{
+          page: leadsPage,
+          pageSize: 50,
+          totalCount: leadsTotal,
+          onPageChange: (nextPage) => loadDemoLeads(nextPage),
+        }}
         busyId={busyId}
         loading={fetchingLeads}
-        onRefresh={loadDemoLeads}
+        onRefresh={() => loadDemoLeads(leadsPage)}
         onUpdateStatus={handleUpdateLeadStatus}
       />
 
       <OpsAuditLogPanel
         logs={auditLogs}
+        pagination={{
+          page: auditPage,
+          pageSize: 50,
+          totalCount: auditTotal,
+          onPageChange: (nextPage) => loadAuditLogs(nextPage),
+        }}
         loading={fetchingAuditLogs}
-        onRefresh={loadAuditLogs}
+        onRefresh={() => loadAuditLogs(auditPage)}
       />
     </div>
   );

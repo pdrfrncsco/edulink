@@ -13,6 +13,7 @@ from apps.core.permissions import (
     get_user_profile,
     is_platform_admin,
 )
+from apps.core.throttling import ActionScopedThrottleMixin
 from apps.tenants.models import School
 from .models import APDDossier, ParentalConsent
 from .serializers import (
@@ -97,7 +98,7 @@ class APDDossierViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         return response
 
 
-class ParentalConsentViewSet(TenantScopedMixin, viewsets.ModelViewSet):
+class ParentalConsentViewSet(ActionScopedThrottleMixin, TenantScopedMixin, viewsets.ModelViewSet):
     """
     Gestão de Termos de Consentimento Parental (menores de idade) exigidos pela APD.
     Apenas `by_token` e `sign` são públicos para o Encarregado de Educação.
@@ -105,6 +106,11 @@ class ParentalConsentViewSet(TenantScopedMixin, viewsets.ModelViewSet):
     queryset = ParentalConsent.objects.select_related('school', 'student').order_by('-created_at', 'id')
     serializer_class = ParentalConsentSerializer
     permission_classes = [IsPlatformAdminOrSchoolSecretary]
+    action_throttle_scopes = {
+        'by_token': 'consent_public',
+        'sign': 'consent_public',
+        'download_by_token': 'consent_public',
+    }
     filterset_fields = ['school', 'student', 'status', 'is_minor']
     search_fields = ['student__full_name', 'student__institutional_email', 'guardian_full_name', 'guardian_bi']
 

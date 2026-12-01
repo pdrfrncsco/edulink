@@ -2,12 +2,20 @@
 
 import React from 'react';
 import { RefreshCw } from 'lucide-react';
-import { Button, Card, DataTable, StatusBadge, type DataTableColumn } from '@/components/ui';
+import {
+  Button,
+  Card,
+  DataTable,
+  StatusBadge,
+  type DataTableColumn,
+  type DataTablePagination,
+} from '@/components/ui';
 import { formatDateTimeAO } from '@/lib/formatters';
 import type { AuditLogItem } from '../types';
 
 interface OpsAuditLogPanelProps {
   logs: AuditLogItem[];
+  pagination?: DataTablePagination;
   loading?: boolean;
   onRefresh: () => void;
 }
@@ -15,6 +23,7 @@ interface OpsAuditLogPanelProps {
 /** Immutable audit trail for document reviews, flags, school toggles, RBAC, and billing approvals. */
 export default function OpsAuditLogPanel({
   logs,
+  pagination,
   loading = false,
   onRefresh,
 }: OpsAuditLogPanelProps) {
@@ -82,6 +91,7 @@ export default function OpsAuditLogPanel({
         data={logs}
         getRowKey={(l) => l.id}
         caption="Registos de auditoria da plataforma"
+        pagination={pagination}
         loading={loading}
         emptyTitle="Ainda sem eventos registados"
         emptyDescription="Ações administrativas executadas no /ops serão registadas aqui."

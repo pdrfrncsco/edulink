@@ -18,10 +18,12 @@ import {
   type BenefitOffer,
   type BenefitPartner,
   type FeedbackState,
+  type School,
 } from './types';
 
 interface BillingAndBenefitsTabProps {
   schoolId: string;
+  schools?: School[];
   userRole: AuthUser['role'];
   onFeedback: (fb: FeedbackState | null) => void;
   enableBenefitsClub?: boolean;
@@ -30,6 +32,7 @@ interface BillingAndBenefitsTabProps {
 /** Commercial subscriptions, electronic AGT invoicing, and Benefits Club orchestrator. */
 export default function BillingAndBenefitsTab({
   schoolId,
+  schools = [],
   userRole,
   onFeedback,
   enableBenefitsClub = true,
@@ -41,7 +44,11 @@ export default function BillingAndBenefitsTab({
   const [plans, setPlans] = useState<ExtendedPlan[]>([]);
   const [subscriptions, setSubscriptions] = useState<ExtendedSubscription[]>([]);
   const [payments, setPayments] = useState<ExtendedPayment[]>([]);
+  const [paymentsPage, setPaymentsPage] = useState(1);
+  const [paymentsTotal, setPaymentsTotal] = useState(0);
   const [invoices, setInvoices] = useState<AGTInvoice[]>([]);
+  const [invoicesPage, setInvoicesPage] = useState(1);
+  const [invoicesTotal, setInvoicesTotal] = useState(0);
   const [partners, setPartners] = useState<BenefitPartner[]>([]);
   const [offers, setOffers] = useState<BenefitOffer[]>([]);
   const [busy, setBusy] = useState(false);
@@ -69,23 +76,49 @@ export default function BillingAndBenefitsTab({
     }
   };
 
-  const loadSchoolBilling = async () => {
+  const buildBillingQs = (page: number) => {
+    const params = new URLSearchParams({ page: String(page) });
+    if (schoolId) params.set('school', schoolId);
+    return `?${params.toString()}`;
+  };
+
+  const loadSchoolBilling = async (nextPayPage = paymentsPage, nextInvPage = invoicesPage) => {
     setFetchingBilling(true);
     try {
-      const qs = schoolId ? `?school=${encodeURIComponent(schoolId)}` : '';
+      const subQs = schoolId ? `?school=${encodeURIComponent(schoolId)}` : '';
       const [subRes, payRes, invRes] = await Promise.all([
         apiJson<{ results?: ExtendedSubscription[] } | ExtendedSubscription[]>(
-          `/billing/subscriptions/${qs}`
+          `/billing/subscriptions/${subQs}`
         ),
-        apiJson<{ results?: ExtendedPayment[] } | ExtendedPayment[]>(
-          `/billing/payments/${qs}`
+        apiJson<{ count?: number; results?: ExtendedPayment[] } | ExtendedPayment[]>(
+          `/billing/payments/${buildBillingQs(nextPayPage)}`
         ),
-        apiJson<{ results?: AGTInvoice[] } | AGTInvoice[]>(`/billing/invoices/${qs}`),
+        apiJson<{ count?: number; results?: AGTInvoice[] } | AGTInvoice[]>(
+          `/billing/invoices/${buildBillingQs(nextInvPage)}`
+        ),
       ]);
 
       setSubscriptions(Array.isArray(subRes) ? subRes : subRes.results || []);
-      setPayments(Array.isArray(payRes) ? payRes : payRes.results || []);
-      setInvoices(Array.isArray(invRes) ? invRes : invRes.results || []);
+
+      if (Array.isArray(payRes)) {
+        setPayments(payRes);
+        setPaymentsTotal(payRes.length);
+      } else {
+        const payList = payRes.results || [];
+        setPayments(payList);
+        setPaymentsTotal(payRes.count ?? payList.length);
+      }
+      setPaymentsPage(nextPayPage);
+
+      if (Array.isArray(invRes)) {
+        setInvoices(invRes);
+        setInvoicesTotal(invRes.length);
+      } else {
+        const invList = invRes.results || [];
+        setInvoices(invList);
+        setInvoicesTotal(invRes.count ?? invList.length);
+      }
+      setInvoicesPage(nextInvPage);
     } catch (err: any) {
       onFeedback({
         type: 'error',
@@ -101,7 +134,7 @@ export default function BillingAndBenefitsTab({
   }, []);
 
   useEffect(() => {
-    loadSchoolBilling();
+    loadSchoolBilling(1, 1);
   }, [schoolId]);
 
   useEffect(() => {
@@ -112,7 +145,7 @@ export default function BillingAndBenefitsTab({
 
   const tabItems: { id: SubTab; label: string; badge: number }[] = [
     { id: 'billing', label: 'Planos & Pagamentos', badge: subscriptions.length },
-    { id: 'invoices', label: 'Faturas AGT', badge: invoices.length },
+    { id: 'invoices', label: 'Faturas AGT', badge: invoicesTotal || invoices.length },
     ...(showBenefitsSection
       ? [{ id: 'benefits' as SubTab, label: 'Clube de Benefícios', badge: partners.length }]
       : []),
@@ -145,10 +178,16 @@ export default function BillingAndBenefitsTab({
           plans={plans}
           subscriptions={subscriptions}
           payments={payments}
+          paymentsPagination={{
+            page: paymentsPage,
+            pageSize: 50,
+            totalCount: paymentsTotal,
+            onPageChange: (nextPage) => loadSchoolBilling(nextPage, invoicesPage),
+          }}
           busy={busy}
           fetching={fetchingBilling}
           onSetBusy={setBusy}
-          onReload={loadSchoolBilling}
+          onReload={() => loadSchoolBilling(paymentsPage, invoicesPage)}
           onFeedback={onFeedback}
         />
       </TabPanel>
@@ -156,6 +195,14 @@ export default function BillingAndBenefitsTab({
       <TabPanel idPrefix="billing-subtab" tabId="invoices" active={activeSubTab === 'invoices'}>
         <AGTInvoicesPanel
           invoices={invoices}
+          schools={schools}
+          selectedSchoolId={schoolId}
+          pagination={{
+            page: invoicesPage,
+            pageSize: 50,
+            totalCount: invoicesTotal,
+            onPageChange: (nextPage) => loadSchoolBilling(paymentsPage, nextPage),
+          }}
           isPlatformAdmin={isPlatformAdmin}
           busy={busy}
           fetching={fetchingBilling}

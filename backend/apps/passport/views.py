@@ -124,6 +124,7 @@ class VerifyPassportAPIView(APIView):
     """
 
     permission_classes = [AllowAny]
+    throttle_scope = 'passport_verify'
 
     def get(self, request):
         token = request.query_params.get('token', '').strip()
@@ -147,6 +148,7 @@ class InstitutionDossierPublicAPIView(APIView):
     """
 
     permission_classes = [AllowAny]
+    throttle_scope = 'passport_verify'
 
     def get(self, request):
         domain = (request.query_params.get('domain') or '').strip()

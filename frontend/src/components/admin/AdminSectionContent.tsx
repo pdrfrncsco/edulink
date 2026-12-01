@@ -122,6 +122,7 @@ export default function AdminSectionContent({
       return (
         <BillingAndBenefitsTab
           schoolId={selectedSchoolId}
+          schools={schools}
           userRole={surfaceMode === 'ops' ? authUser.role : 'SCHOOL_SECRETARY'}
           onFeedback={onFeedback}
           enableBenefitsClub={benefitsFeatureEnabled}

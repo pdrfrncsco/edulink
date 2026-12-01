@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Card, ConfirmModal } from '@/components/ui';
+import { Card, ConfirmModal, type DataTablePagination } from '@/components/ui';
 import { authFetch, openProtectedDocument } from '@/lib/auth';
 import { formatAOA } from '@/lib/formatters';
 import { apiJson, type AGTInvoice, type CommercialPlan, type FeedbackState } from '../types';
@@ -22,6 +22,7 @@ interface SubscriptionsPanelProps {
   plans: ExtendedPlan[];
   subscriptions: ExtendedSubscription[];
   payments: ExtendedPayment[];
+  paymentsPagination?: DataTablePagination;
   busy: boolean;
   fetching?: boolean;
   onSetBusy: (busy: boolean) => void;
@@ -36,6 +37,7 @@ export default function SubscriptionsPanel({
   plans,
   subscriptions,
   payments,
+  paymentsPagination,
   busy,
   fetching = false,
   onSetBusy,
@@ -225,6 +227,7 @@ export default function SubscriptionsPanel({
 
       <PaymentsTable
         payments={payments}
+        pagination={paymentsPagination}
         isPlatformAdmin={isPlatformAdmin}
         busy={busy}
         fetching={fetching}

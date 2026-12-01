@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { QrCode, ShieldCheck, Store, TicketCheck } from 'lucide-react';
+import { Camera, QrCode, ShieldCheck, Store, TicketCheck } from 'lucide-react';
+import QrCameraScannerModal from '@/components/qr/QrCameraScannerModal';
 import {
   AlertBanner,
   Button,
@@ -13,6 +14,7 @@ import {
   StatusBadge,
 } from '@/components/ui';
 import { API_BASE } from '@/lib/auth';
+import { extractPassportToken } from '@/lib/passportQr';
 
 interface PartnerOfferItem {
   id: string;
@@ -48,6 +50,7 @@ export default function PartnerPOSPortalPage() {
   const [selectedOfferId, setSelectedOfferId] = useState('');
   const [voucherCode, setVoucherCode] = useState('');
   const [passportToken, setPassportToken] = useState('');
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
@@ -106,32 +109,9 @@ export default function PartnerPOSPortalPage() {
     }
   };
 
-  const extractPassportJwt = (rawInput: string): string => {
-    const trimmed = rawInput.trim();
-    if (!trimmed) return '';
-    if (
-      trimmed.startsWith('http://') ||
-      trimmed.startsWith('https://') ||
-      trimmed.startsWith('/') ||
-      trimmed.includes('token=')
-    ) {
-      try {
-        const base = typeof window !== 'undefined' ? window.location.origin : 'https://edulink.ao';
-        const params = trimmed.startsWith('token=')
-          ? new URLSearchParams(trimmed)
-          : new URL(trimmed, base).searchParams;
-        const fromQuery = params.get('token')?.trim();
-        if (fromQuery) return fromQuery;
-      } catch {
-        // Fallback para enviar o valor original aparado ao backend
-      }
-    }
-    return trimmed;
-  };
-
   const handleRedeemQr = async (e: React.FormEvent) => {
     e.preventDefault();
-    const normalizedToken = extractPassportJwt(passportToken);
+    const normalizedToken = extractPassportToken(passportToken);
     if (!apiKey.trim() || !selectedOfferId || !normalizedToken) return;
     setLoading(true);
     setFeedback(null);
@@ -283,6 +263,9 @@ export default function PartnerPOSPortalPage() {
                       id={id}
                       required
                       mono
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
                       aria-describedby={describedBy}
                       value={passportToken}
                       onChange={(e) => setPassportToken(e.target.value)}
@@ -290,9 +273,20 @@ export default function PartnerPOSPortalPage() {
                     />
                   )}
                 </FormField>
-                <Button type="submit" variant="secondary" fullWidth loading={loading}>
-                  Validar Cartão e Aplicar Desconto
-                </Button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11"
+                    onClick={() => setScannerOpen(true)}
+                    leftIcon={<Camera className="h-4 w-4" aria-hidden="true" />}
+                  >
+                    Ler QR com Câmara
+                  </Button>
+                  <Button type="submit" variant="secondary" className="min-h-11" loading={loading}>
+                    Validar Cartão
+                  </Button>
+                </div>
               </form>
             </Card>
 
@@ -330,6 +324,17 @@ export default function PartnerPOSPortalPage() {
           </div>
         )}
       </div>
+      <QrCameraScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onDetected={(_, extractedToken) => {
+          setPassportToken(extractedToken);
+          setFeedback({
+            type: 'success',
+            message: 'QR Code do Cartão Académico lido pela câmara. Prima "Validar Cartão" para confirmar.',
+          });
+        }}
+      />
     </main>
   );
 }

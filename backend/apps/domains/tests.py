@@ -212,3 +212,18 @@ class DomainsAPITests(TestCase):
         result = provision_school_dns_task(str(config.id))
         self.assertTrue(result['sandbox'])
         self.assertGreaterEqual(result['synced_records'], 5)
+
+    @patch('apps.domains.services.dns_checker.query_doh')
+    def test_celery_verify_pending_dns_propagations_task(self, mock_doh):
+        from apps.domains.tasks import verify_pending_dns_propagations_task
+
+        mock_doh.return_value = []
+        config = DomainConfiguration.objects.create(
+            school=self.school,
+            registrar_status=DomainConfiguration.RegistrarStatus.NAMESERVERS_DELEGATED,
+        )
+        res = verify_pending_dns_propagations_task()
+        self.assertGreaterEqual(res['queued_domains'], 1)
+        self.assertTrue(mock_doh.called)
+        config.refresh_from_db()
+        self.assertEqual(config.registrar_status, DomainConfiguration.RegistrarStatus.NAMESERVERS_DELEGATED)

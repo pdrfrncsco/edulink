@@ -1,4 +1,9 @@
 import { headers } from 'next/headers';
+import type {
+  SchoolCalendarItem,
+  SchoolNoticeItem,
+  SchoolProgramItem,
+} from '@/components/admin/contracts/school';
 import { getDisplayRootDomain, isLocalHost, stripHostPort } from './siteUrls';
 
 const API_BASE =
@@ -23,6 +28,9 @@ export interface PublicSchoolData {
   municipality: string;
   address?: string;
   about_text?: string;
+  public_notices?: SchoolNoticeItem[];
+  enrollment_calendar?: SchoolCalendarItem[];
+  academic_programs?: SchoolProgramItem[];
   apd_notified: boolean;
   apd_dossier_number?: string;
   is_active: boolean;

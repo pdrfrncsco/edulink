@@ -132,6 +132,20 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+        'rest_framework.throttling.ScopedRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': os.getenv('DRF_THROTTLE_ANON', '180/min'),
+        'user': os.getenv('DRF_THROTTLE_USER', '600/min'),
+        'auth_sensitive': os.getenv('DRF_THROTTLE_AUTH', '20/min'),
+        'public_lead': os.getenv('DRF_THROTTLE_LEAD', '10/hour'),
+        'passport_verify': os.getenv('DRF_THROTTLE_VERIFY', '60/min'),
+        'partner_pos': os.getenv('DRF_THROTTLE_POS', '60/min'),
+        'consent_public': os.getenv('DRF_THROTTLE_CONSENT', '30/min'),
+    },
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 50,
     'DEFAULT_FILTER_BACKENDS': [
@@ -145,6 +159,8 @@ REST_FRAMEWORK = {
         else ['rest_framework.renderers.JSONRenderer']
     ),
 }
+if os.getenv('DRF_NUM_PROXIES', '').strip().isdigit():
+    REST_FRAMEWORK['NUM_PROXIES'] = int(os.getenv('DRF_NUM_PROXIES').strip())
 
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(hours=4),
@@ -163,6 +179,23 @@ CORS_ALLOW_CREDENTIALS = True
 # Celery Configuration
 CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL', 'redis://redis:6379/0')
 CELERY_RESULT_BACKEND = os.getenv('CELERY_RESULT_BACKEND', 'redis://redis:6379/0')
+
+# Cache partilhada (Redis em runtime multi-worker; LocMem em testes/collectstatic)
+REDIS_CACHE_URL = os.getenv('REDIS_CACHE_URL', CELERY_BROKER_URL)
+if not any(cmd in sys.argv for cmd in ('collectstatic', 'test')) and REDIS_CACHE_URL.startswith(('redis://', 'rediss://')):
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': REDIS_CACHE_URL,
+        }
+    }
+else:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'edulink-default-cache',
+        }
+    }
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
@@ -171,6 +204,22 @@ CELERY_BEAT_SCHEDULE = {
     'poll-active-school-erps-every-15m': {
         'task': 'apps.erp_sync.tasks.poll_all_active_erps_task',
         'schedule': timedelta(minutes=15),
+    },
+    'expire-pending-kwanza-payments-hourly': {
+        'task': 'apps.billing.tasks.expire_pending_kwanza_payments_task',
+        'schedule': timedelta(hours=1),
+    },
+    'remind-expiring-subscriptions-daily': {
+        'task': 'apps.billing.tasks.send_subscription_renewal_reminders_task',
+        'schedule': timedelta(hours=24),
+    },
+    'verify-pending-dns-propagation-hourly': {
+        'task': 'apps.domains.tasks.verify_pending_dns_propagations_task',
+        'schedule': timedelta(hours=1),
+    },
+    'alert-cloud-integration-errors-hourly': {
+        'task': 'apps.tenants.tasks.alert_cloud_integration_errors_task',
+        'schedule': timedelta(hours=1),
     },
 }
 

@@ -33,6 +33,12 @@ if not USE_LOCAL_REDIS:
     CELERY_TASK_EAGER_PROPAGATES = True
     CELERY_BROKER_URL = 'memory://'
     CELERY_RESULT_BACKEND = 'cache+memory://'
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'edulink-local-cache',
+        }
+    }
 
 MEDIA_ROOT = BASE_DIR / 'media'  # noqa: F405
 MEDIA_ROOT.mkdir(parents=True, exist_ok=True)

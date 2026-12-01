@@ -38,6 +38,34 @@ export interface CatalogOffer {
   price_aoa: string;
 }
 
+export interface RedemptionItem {
+  id: string;
+  offer: string;
+  offer_title: string;
+  partner_name: string;
+  verification_method: 'QR_JWT' | 'PARTNER_API' | 'PORTAL_ONLINE';
+  voucher_code: string;
+  status: 'VALIDATED' | 'USED' | 'CANCELLED' | string;
+  redeemed_at: string;
+  redeemed_in_store_at: string | null;
+}
+
+export interface StudentPaymentItem {
+  id: string;
+  reference: string;
+  payment_method: 'MULTICAIXA_EXPRESS' | 'KWIK' | 'BANK_TRANSFER' | string;
+  method_label: string;
+  amount_aoa: string;
+  currency: string;
+  status: 'PENDING' | 'CONFIRMED' | 'FAILED' | 'EXPIRED' | string;
+  status_label: string;
+  customer_phone: string;
+  description: string;
+  invoice_number?: string | null;
+  confirmed_at: string | null;
+  created_at: string;
+}
+
 export interface CloudAppItem {
   name: string;
   subtitle: string;

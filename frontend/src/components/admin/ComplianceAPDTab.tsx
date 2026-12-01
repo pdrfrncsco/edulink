@@ -22,6 +22,8 @@ export default function ComplianceAPDTab({
 }: ComplianceAPDTabProps) {
   const [dossier, setDossier] = useState<APDDossier | null>(null);
   const [consents, setConsents] = useState<ParentalConsent[]>([]);
+  const [consentsPage, setConsentsPage] = useState(1);
+  const [consentsTotal, setConsentsTotal] = useState(0);
   const [directorName, setDirectorName] = useState('');
   const [directorBi, setDirectorBi] = useState('');
   const [dpoName, setDpoName] = useState('');
@@ -44,10 +46,12 @@ export default function ComplianceAPDTab({
     setApdRefNumber('');
   };
 
-  const loadCompliance = async () => {
+  const loadCompliance = async (nextConsentsPage = consentsPage) => {
     if (!schoolId) {
       setDossier(null);
       setConsents([]);
+      setConsentsTotal(0);
+      setConsentsPage(1);
       resetDossierFields();
       setFetching(false);
       return;
@@ -56,7 +60,9 @@ export default function ComplianceAPDTab({
     try {
       const [dosData, conData] = await Promise.all([
         apiJson<{ results: APDDossier[] }>(`/compliance/dossiers/?school=${schoolId}`),
-        apiJson<{ results: ParentalConsent[] }>(`/compliance/consents/?school=${schoolId}`),
+        apiJson<{ count?: number; results: ParentalConsent[] }>(
+          `/compliance/consents/?school=${schoolId}&page=${nextConsentsPage}`
+        ),
       ]);
       const first = (dosData.results || [])[0] || null;
       setDossier(first);
@@ -71,7 +77,10 @@ export default function ComplianceAPDTab({
       } else {
         resetDossierFields();
       }
-      setConsents(conData.results || []);
+      const conRows = conData.results || [];
+      setConsents(conRows);
+      setConsentsTotal(conData.count ?? conRows.length);
+      setConsentsPage(nextConsentsPage);
     } catch (err: any) {
       onFeedback({ type: 'error', message: err.message });
     } finally {
@@ -80,7 +89,7 @@ export default function ComplianceAPDTab({
   };
 
   useEffect(() => {
-    loadCompliance();
+    loadCompliance(1);
   }, [schoolId]);
 
   const handleSaveDossier = async (e: React.FormEvent) => {
@@ -240,10 +249,16 @@ export default function ComplianceAPDTab({
       <ParentalConsentsPanel
         schoolId={schoolId}
         consents={consents}
+        pagination={{
+          page: consentsPage,
+          pageSize: 50,
+          totalCount: consentsTotal,
+          onPageChange: (nextPage) => loadCompliance(nextPage),
+        }}
         loading={loading}
         fetching={fetching}
         onSetLoading={setLoading}
-        onReload={loadCompliance}
+        onReload={() => loadCompliance(consentsPage)}
         onFeedback={onFeedback}
       />
     </div>
