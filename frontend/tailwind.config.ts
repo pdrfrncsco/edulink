@@ -8,6 +8,11 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['var(--font-sans)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        heading: ['var(--font-heading)', 'var(--font-sans)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+      },
       colors: {
         edulink: {
           teal: {
@@ -30,12 +35,12 @@ const config: Config = {
             100: '#f5f5f4',
             800: '#292524',
             900: '#1c1917',
-          }
-        }
+          },
+        },
       },
-    },
-    boxShadow: {
-      xs: '0 1px 2px 0 rgb(28 25 23 / 0.05)',
+      boxShadow: {
+        xs: '0 1px 2px 0 rgb(28 25 23 / 0.05)',
+      },
     },
   },
   plugins: [],

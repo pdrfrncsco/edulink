@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Button, ButtonLink, StatusBadge } from '@/components/ui';
+import { ButtonLink } from '@/components/ui';
 import SimulatorPreviewCard from './SimulatorPreviewCard';
 import { ADMIN_URL, type TutelaType } from './data';
 
@@ -17,7 +17,7 @@ interface HeroSimulatorProps {
   onOpenDemo: (prefillSchool?: string) => void;
 }
 
-/** Hero section with real-time school digital identity and `.edu.ao` domain simulator. */
+/** Interactive `.edu.ao` domain, school identity card, and cloud eligibility simulator section. */
 export default function HeroSimulator({
   simSchoolName,
   simTutela,
@@ -32,55 +32,59 @@ export default function HeroSimulator({
   return (
     <section
       id="simulador"
-      className="relative overflow-hidden border-b border-stone-200/90 bg-stone-50"
+      aria-labelledby="simulator-section-heading"
+      className="bg-white border-b border-stone-200/90 py-14 lg:py-16"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-        <div className="lg:col-span-6 space-y-6">
-          <StatusBadge tone="brand" size="md" dot className="px-3.5 py-1">
-            Ano Lectivo 2026/2027 · Luanda · Faturação AGT
-          </StatusBadge>
-
-          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-stone-900 leading-[1.12]">
-            O domínio <span className="text-teal-700">.edu.ao</span>, o site da escola e as contas
-            Google, Microsoft e Canva,{' '}
-            <span className="underline decoration-amber-400 decoration-4 underline-offset-4">
-              num único pedido
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        <div className="lg:col-span-5 space-y-5">
+          <div className="space-y-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-teal-700">
+              Simulador de Identidade
             </span>
-            .
-          </h1>
+            <h2
+              id="simulator-section-heading"
+              className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-stone-900"
+            >
+              Veja antes de contratar como ficam o domínio e o cartão dos alunos
+            </h2>
+            <p className="text-sm text-stone-600 leading-relaxed">
+              Escreva o nome da instituição, selecione a tutela do MED ou MESCTI e escolha a cor
+              principal para testar o endereço <span className="font-mono">.edu.ao</span> e o cartão
+              digital no telemóvel.
+            </p>
+          </div>
 
-          <p className="text-base sm:text-lg text-stone-600 leading-relaxed max-w-xl">
-            Com o Alvará do MED ou MESCTI, tratamos do registo na DNS.AO, publicamos o site
-            institucional, criamos os e-mails de alunos e professores e preparamos o dossiê da{' '}
-            <strong>APD (Lei n.º 22/11)</strong>. Pagamento integral em Kwanzas.
-          </p>
+          <ol className="space-y-3 border-t border-stone-200/80 pt-4 text-xs text-stone-700">
+            <li className="flex items-baseline gap-2.5">
+              <span className="tabular-nums font-semibold text-teal-700">01.</span>
+              <span>Geramos automaticamente a sugestão do domínio oficial e de demonstração.</span>
+            </li>
+            <li className="flex items-baseline gap-2.5">
+              <span className="tabular-nums font-semibold text-teal-700">02.</span>
+              <span>
+                Verificamos a elegibilidade gratuita de Canva Educação para ensino K-12 (MED) vs.
+                IES (MESCTI).
+              </span>
+            </li>
+            <li className="flex items-baseline gap-2.5">
+              <span className="tabular-nums font-semibold text-teal-700">03.</span>
+              <span>Validamos o contraste legível do cartão digital para uso na portaria.</span>
+            </li>
+          </ol>
 
-          <div className="flex flex-wrap gap-3 pt-1">
-            <Button type="button" size="lg" onClick={() => onOpenDemo()}>
-              Agendar demonstração na escola
-            </Button>
-            <ButtonLink href={ADMIN_URL} variant="outline" size="lg" className="px-6 font-bold text-stone-800">
+          <div className="pt-1">
+            <ButtonLink
+              href={ADMIN_URL}
+              variant="outline"
+              size="md"
+              className="font-semibold text-stone-800"
+            >
               Abrir conta da secretaria
             </ButtonLink>
           </div>
-
-          <div className="grid grid-cols-3 gap-4 pt-4 border-t border-stone-200/80 text-xs">
-            <div>
-              <p className="text-lg sm:text-xl font-bold text-stone-900">5 minutos</p>
-              <p className="text-stone-500">Para ver a página de demonstração</p>
-            </div>
-            <div>
-              <p className="text-lg sm:text-xl font-bold text-stone-900">Em Kwanzas</p>
-              <p className="text-stone-500">Multicaixa Express, KWiK e Fatura AGT</p>
-            </div>
-            <div>
-              <p className="text-lg sm:text-xl font-bold text-stone-900">Lei n.º 22/11</p>
-              <p className="text-stone-500">Dossiê APD e autorizações dos pais</p>
-            </div>
-          </div>
         </div>
 
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-7">
           <SimulatorPreviewCard
             simSchoolName={simSchoolName}
             simTutela={simTutela}

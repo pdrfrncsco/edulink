@@ -62,6 +62,6 @@ export function buildOnboardingPayload(
     logo_url: formData.logo_url.trim() || null,
     about_text:
       formData.about_text.trim() ||
-      `${formData.name.trim()} — instituição acreditada comprometida com a excelência académica e literacia digital.`,
+      `${formData.name.trim()}, instituição de ensino acreditada comprometida com a qualidade pedagógica e literacia digital.`,
   };
 }

@@ -2,8 +2,7 @@
 
 import React from 'react';
 import { CheckCircle2 } from 'lucide-react';
-import { AlertBanner, Card, StatusBadge } from '@/components/ui';
-import { getContrastTextColor } from '@/lib/formatters';
+import { AlertBanner, Card, ServiceBrandMark, StatusBadge } from '@/components/ui';
 
 export interface VerifiedStudentInfo {
   full_name: string;
@@ -29,8 +28,7 @@ interface VerifiedIdentityCardProps {
 
 /** Displays a verified active academic credential with school branding and APD badge. */
 export default function VerifiedIdentityCard({ studentInfo }: VerifiedIdentityCardProps) {
-  const brandBg = studentInfo.school_primary_color || '#0f766e';
-  const brandFg = getContrastTextColor(brandBg);
+  const brandBg = studentInfo.school_primary_color || '#0F766E';
 
   return (
     <div className="space-y-5">
@@ -43,20 +41,13 @@ export default function VerifiedIdentityCard({ studentInfo }: VerifiedIdentityCa
 
       <Card variant="muted" padding="sm" className="rounded-2xl space-y-3 text-xs">
         <div className="flex items-center gap-3 pb-2 border-b border-stone-200/80">
-          {studentInfo.school_logo_url ? (
-            <img
-              src={studentInfo.school_logo_url}
-              alt={`Logótipo de ${studentInfo.school_name}`}
-              className="w-10 h-10 rounded-xl bg-white border border-stone-200 object-contain p-1 shrink-0"
-            />
-          ) : (
-            <div
-              className="w-10 h-10 rounded-xl font-bold flex items-center justify-center text-sm shrink-0 shadow-sm"
-              style={{ backgroundColor: brandBg, color: brandFg }}
-            >
-              {(studentInfo.school_name || 'E').slice(0, 2).toUpperCase()}
-            </div>
-          )}
+          <ServiceBrandMark
+            name={studentInfo.school_name}
+            logoUrl={studentInfo.school_logo_url}
+            accentColor={brandBg}
+            size="md"
+            className="rounded-xl"
+          />
           <div className="min-w-0">
             <span className="font-bold text-stone-900 block truncate">
               {studentInfo.school_name}
@@ -92,12 +83,16 @@ export default function VerifiedIdentityCard({ studentInfo }: VerifiedIdentityCa
 
         <div className="grid grid-cols-2 gap-3 pt-1">
           <div>
-            <span className="text-[10px] uppercase font-bold text-stone-500 block">
+            <span className="text-[10px] uppercase font-bold text-stone-500 block mb-0.5">
               Estado do Vínculo
             </span>
-            <span className="font-mono font-semibold text-emerald-800">
-              {studentInfo.status === 'ACTIVE' ? 'ATIVO' : studentInfo.status}
-            </span>
+            <StatusBadge
+              tone={studentInfo.status === 'ACTIVE' ? 'success' : 'error'}
+              size="sm"
+              dot
+            >
+              {studentInfo.status === 'ACTIVE' ? 'Ativo' : studentInfo.status}
+            </StatusBadge>
           </div>
           <div>
             <span className="text-[10px] uppercase font-bold text-stone-500 block">

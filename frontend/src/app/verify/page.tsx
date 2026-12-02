@@ -67,15 +67,15 @@ function VerifyContent() {
   };
 
   return (
-    <main className="min-h-screen bg-stone-100 flex items-center justify-center p-4">
-      <Card padding="lg" className="w-full max-w-md rounded-3xl shadow-md space-y-6">
+    <main className="min-h-screen bg-stone-50 flex items-center justify-center p-4">
+      <Card padding="lg" className="w-full max-w-md rounded-3xl shadow-sm space-y-6">
         <div className="flex items-center justify-between gap-2 border-b border-stone-100 pb-4">
           <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-teal-700 text-white font-bold flex items-center justify-center text-sm shadow">
+            <div className="w-9 h-9 rounded-xl bg-teal-700 text-white font-bold flex items-center justify-center text-sm shadow-xs">
               E
             </div>
             <div>
-              <h1 className="font-bold text-stone-900 text-sm leading-tight">
+              <h1 className="font-heading font-bold tracking-tight text-stone-900 text-sm leading-tight">
                 EduLink Verificador
               </h1>
               <span className="text-[11px] text-stone-500">

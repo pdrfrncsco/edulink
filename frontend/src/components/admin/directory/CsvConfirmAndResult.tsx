@@ -76,7 +76,7 @@ export function CsvConfirmImportModal({
           </div>
           <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
             <dt className="text-stone-500">Ano lectivo por omissão</dt>
-            <dd className="font-mono font-semibold text-stone-900">{academicYear}</dd>
+            <dd className="tabular-nums font-semibold text-stone-900">{academicYear}</dd>
           </div>
           <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
             <dt className="text-stone-500">Registos prontos a importar</dt>

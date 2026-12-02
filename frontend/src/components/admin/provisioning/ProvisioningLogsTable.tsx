@@ -23,8 +23,13 @@ export default function ProvisioningLogsTable({
       key: 'email',
       header: 'Conta / Destino',
       isRowHeader: true,
-      cellClassName: 'font-mono text-xs text-stone-900',
-      render: (log) => log.institutional_email || 'Ligação Institucional',
+      cellClassName: 'text-xs text-stone-900',
+      render: (log) =>
+        log.institutional_email ? (
+          <span className="font-mono">{log.institutional_email}</span>
+        ) : (
+          'Ligação Institucional'
+        ),
     },
     {
       key: 'provider',
@@ -52,13 +57,13 @@ export default function ProvisioningLogsTable({
     {
       key: 'external_id',
       header: 'ID Externo',
-      cellClassName: 'font-mono text-xs text-stone-600',
-      render: (log) => log.external_id || '—',
+      cellClassName: 'tabular-nums text-xs text-stone-600',
+      render: (log) => log.external_id || '-',
     },
     {
       key: 'date',
       header: 'Data',
-      cellClassName: 'text-xs text-stone-500',
+      cellClassName: 'tabular-nums text-xs text-stone-500',
       render: (log) => formatDateTimeAO(log.created_at),
     },
   ];

@@ -173,7 +173,7 @@ export default function DirectoryTab({
       render: (u) => (
         <div>
           <span className="font-semibold text-stone-900 block">{u.full_name}</span>
-          <span className="block text-[11px] font-mono font-normal text-stone-500">
+          <span className="block text-[11px] tabular-nums font-normal text-stone-500">
             {u.bi_or_student_id}
           </span>
         </div>
@@ -197,7 +197,7 @@ export default function DirectoryTab({
       render: (u) =>
         u.active_enrollment
           ? `${u.active_enrollment.grade_class} (${u.active_enrollment.academic_year})`
-          : '—',
+          : 'Sem turma',
     },
     {
       key: 'status',

@@ -27,7 +27,7 @@ export default function AdminFeedbackBanner({
     >
       <p className="font-semibold">{feedback.message}</p>
       {feedback.details && (
-        <div className="mt-2 text-xs font-mono bg-white/80 p-3 rounded-lg border border-stone-200 space-y-1 text-stone-800">
+        <div className="mt-2 text-xs bg-white/80 p-3 rounded-lg border border-stone-200/90 space-y-1 text-stone-800">
           {feedback.details.effective_site_host && (
             <p>
               <strong>Site:</strong>{' '}
@@ -35,7 +35,7 @@ export default function AdminFeedbackBanner({
                 href={buildSchoolSiteHref(feedback.details.effective_site_host, isLocalHostBrowser)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-teal-800 underline"
+                className="font-mono text-teal-800 underline"
               >
                 {isLocalHostBrowser
                   ? buildSchoolSiteHref(feedback.details.effective_site_host, isLocalHostBrowser)
@@ -45,7 +45,8 @@ export default function AdminFeedbackBanner({
           )}
           {feedback.details.domain && (
             <p>
-              <strong>Domínio Oficial:</strong> {feedback.details.domain}
+              <strong>Domínio Oficial:</strong>{' '}
+              <span className="font-mono">{feedback.details.domain}</span>
             </p>
           )}
           {Array.isArray(feedback.details.next_steps) && (

@@ -14,6 +14,7 @@ import {
 import DemoModal from './DemoModal';
 import FaqAccordion from './FaqAccordion';
 import HeroSimulator from './HeroSimulator';
+import LandingHero from './LandingHero';
 import LandingNavbar from './LandingNavbar';
 import PersonaTabs from './PersonaTabs';
 import PricingSection from './PricingSection';
@@ -24,7 +25,7 @@ import ShowcaseLogoStrip from './ShowcaseLogoStrip';
 export default function EduLinkLanding() {
   const [simSchoolName, setSimSchoolName] = useState('');
   const [simTutela, setSimTutela] = useState<TutelaType>('MED_K12');
-  const [simColor, setSimColor] = useState('#0D9488');
+  const [simColor, setSimColor] = useState('#0F766E');
   const [demoModalOpen, setDemoModalOpen] = useState(false);
   const [demoPrefillSchool, setDemoPrefillSchool] = useState('');
 
@@ -42,6 +43,8 @@ export default function EduLinkLanding() {
       <LandingNavbar />
 
       <main className="flex-1">
+        <LandingHero onOpenDemo={openDemoWithContext} />
+
         <HeroSimulator
           simSchoolName={simSchoolName}
           simTutela={simTutela}
@@ -75,41 +78,43 @@ export default function EduLinkLanding() {
 
         <PersonaTabs />
 
-        {/* 4-Step Turnkey Process */}
-        <section id="como-funciona" className="bg-white border-y border-stone-200 py-16">
+        {/* 4-Step Activation Process */}
+        <section id="como-funciona" className="bg-white border-y border-stone-200/90 py-16">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
             <div className="max-w-2xl space-y-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-teal-700">
-                Processo Assistido de Ponta a Ponta
+              <span className="text-xs font-semibold uppercase tracking-wider text-teal-700">
+                Etapas de Ativação na Escola
               </span>
-              <h2 className="text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
-                Da entrega do Alvará à escola digital ativa em 4 passos
+              <h2 className="font-heading text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
+                Da entrega do Alvará às contas ativas em 4 etapas
               </h2>
-              <p className="text-sm text-stone-600">
+              <p className="text-sm text-stone-600 leading-relaxed">
                 A titularidade do domínio e das contas permanece sempre em nome da instituição. A
-                equipa EduLink executa toda a parte técnica e documental.
+                equipa EduLink trata da configuração técnica e do dossiê documental.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            <ol className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
               {HOW_IT_WORKS_STEPS.map((item, idx) => (
-                <div
+                <li
                   key={item.title}
-                  className="rounded-2xl border border-stone-200 bg-stone-50 p-5 flex flex-col justify-between space-y-4"
+                  className="rounded-2xl border border-stone-200/90 bg-stone-50 p-5 flex flex-col justify-between space-y-4 shadow-xs"
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-teal-100 text-teal-900">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800">
                         {item.step}
                       </span>
-                      <span className="text-xs tabular-nums font-semibold text-teal-700">0{idx + 1}</span>
+                      <span className="text-xs tabular-nums font-semibold text-stone-500">0{idx + 1}</span>
                     </div>
-                    <h3 className="text-base font-bold text-stone-900">{item.title}</h3>
+                    <h3 className="font-heading text-base font-bold tracking-tight text-stone-900">
+                      {item.title}
+                    </h3>
                     <p className="text-xs text-stone-600 leading-relaxed">{item.desc}</p>
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ol>
           </div>
         </section>
 
@@ -121,17 +126,17 @@ export default function EduLinkLanding() {
 
         {/* Final Call To Action */}
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-          <div className="rounded-3xl bg-stone-900 border border-stone-800 text-white p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-xs">
+          <div className="rounded-3xl bg-stone-900 border border-stone-800 text-white p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-sm">
             <div className="space-y-2 max-w-2xl">
               <span className="text-xs font-semibold uppercase tracking-wider text-teal-300">
                 Ano Lectivo 2026/2027
               </span>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+              <h2 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight">
                 Prepare o domínio <span className="font-mono">.edu.ao</span> antes das próximas matrículas
               </h2>
               <p className="text-sm text-stone-300 leading-relaxed">
-                Registe a secretaria para configurar o site institucional ou marque uma apresentação
-                presencial em Luanda e por videochamada.
+                Registe a secretaria para configurar o site institucional ou agende uma apresentação
+                presencial em Luanda ou por videochamada.
               </p>
             </div>
             <div className="flex flex-wrap gap-3 shrink-0">
@@ -141,7 +146,7 @@ export default function EduLinkLanding() {
                 onClick={() => openDemoWithContext()}
                 className="bg-teal-700 text-white hover:bg-teal-800 font-semibold min-h-[44px]"
               >
-                Marcar demonstração
+                Agendar apresentação com a direção
               </Button>
               <ButtonLink
                 href={ADMIN_URL}
@@ -149,7 +154,7 @@ export default function EduLinkLanding() {
                 size="lg"
                 className="border-stone-700 bg-stone-800 text-white font-semibold hover:bg-stone-700 px-6 min-h-[44px]"
               >
-                Registar secretaria
+                Abrir conta da secretaria
               </ButtonLink>
             </div>
           </div>

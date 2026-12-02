@@ -29,14 +29,14 @@ export default function SimulatorPreviewCard({
   onOpenDemo,
 }: SimulatorPreviewCardProps) {
   return (
-    <div className="rounded-3xl border border-stone-200 bg-white p-5 sm:p-6 shadow-xl space-y-5">
+    <div className="rounded-3xl border border-stone-200/90 bg-white p-5 sm:p-6 shadow-sm space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-3">
         <div>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700 block">
-            Pré-visualização em direto
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-700 block">
+            Simulador em direto
           </span>
-          <h2 className="text-sm font-bold text-stone-900">
-            Veja como ficam o endereço e o cartão dos alunos
+          <h2 className="font-heading text-sm font-bold tracking-tight text-stone-900">
+            Pré-visualização do endereço e do cartão escolar
           </h2>
         </div>
         <div className="flex items-center gap-1" role="group" aria-label="Cor da instituição">
@@ -129,14 +129,13 @@ export default function SimulatorPreviewCard({
 
         <div className="p-4 grid grid-cols-1 sm:grid-cols-12 gap-4 items-stretch">
           <div
-            className="sm:col-span-7 rounded-2xl p-4 text-white flex flex-col justify-between space-y-3 shadow-md"
-            style={{
-              background: `linear-gradient(145deg, rgba(17, 24, 39, 0.38) 0%, rgba(17, 24, 39, 0.86) 100%), ${simColor}`,
-            }}
+            className="sm:col-span-7 relative overflow-hidden rounded-2xl p-4 text-white flex flex-col justify-between space-y-3 shadow-sm"
+            style={{ backgroundColor: simColor }}
           >
-            <div className="flex items-start justify-between gap-2 border-b border-white/15 pb-2.5">
+            <div className="pointer-events-none absolute inset-0 bg-stone-950/60" aria-hidden="true" />
+            <div className="relative z-10 flex items-start justify-between gap-2 border-b border-white/15 pb-2.5">
               <div className="min-w-0">
-                <span className="text-[9px] uppercase tracking-wider text-white/80 block">
+                <span className="text-[9px] uppercase tracking-wider text-white/85 block">
                   Cartão Digital do Aluno
                 </span>
                 <p className="text-xs font-bold truncate">
@@ -148,17 +147,17 @@ export default function SimulatorPreviewCard({
               </span>
             </div>
 
-            <div className="space-y-1">
-              <p className="text-[10px] text-white/80 uppercase">E-mail da escola</p>
+            <div className="relative z-10 space-y-1">
+              <p className="text-[10px] text-white/85 uppercase">E-mail da escola</p>
               <p className="text-xs font-bold">Ana Luísa Domingos · 11.ª Classe</p>
               <p className="text-[11px] font-mono text-white/95 break-all">
                 ana.domingos@{simEduDomain}
               </p>
             </div>
 
-            <div className="flex items-center justify-between gap-2 bg-white/10 rounded-xl p-2 text-[10px]">
+            <div className="relative z-10 flex items-center justify-between gap-2 bg-stone-950/35 rounded-xl p-2 text-[10px]">
               <span>
-                Endereço de prova: <strong className="font-mono">{simPreviewDomain}</strong>
+                Prova comercial: <strong className="font-mono">{simPreviewDomain}</strong>
               </span>
             </div>
           </div>
@@ -205,7 +204,7 @@ export default function SimulatorPreviewCard({
               className="mt-1 h-auto py-2 whitespace-normal text-center leading-snug"
             >
               <span className="break-words">
-                Pedir prova de {simEduDomain || `escola.${ROOT_DOMAIN}`}
+                Simular domínio {simEduDomain || `escola.${ROOT_DOMAIN}`}
               </span>
             </Button>
           </div>

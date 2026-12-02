@@ -73,13 +73,13 @@ export default function StepPreview({
           previewDevice === 'mobile' ? 'max-w-[360px]' : 'w-full'
         )}
       >
-        <div className="bg-stone-100 border-b border-stone-200 px-3 py-2 flex items-center gap-2 text-[11px] font-mono text-stone-600">
+        <div className="bg-stone-100 border-b border-stone-200 px-3 py-2 flex items-center gap-2 text-[11px] text-stone-600">
           <span className="flex gap-1" aria-hidden="true">
             <span className="w-2.5 h-2.5 rounded-full bg-stone-300" />
             <span className="w-2.5 h-2.5 rounded-full bg-stone-300" />
             <span className="w-2.5 h-2.5 rounded-full bg-stone-300" />
           </span>
-          <span className="flex-1 bg-white rounded-md px-2.5 py-0.5 border border-stone-200 truncate">
+          <span className="flex-1 bg-white rounded-md px-2.5 py-0.5 border border-stone-200 font-mono truncate">
             {isLocalHostBrowser ? `/sites/${previewHost}` : `https://${previewHost}`}
           </span>
         </div>
@@ -126,7 +126,9 @@ export default function StepPreview({
           <div className="bg-white p-3 rounded-xl border border-stone-200">
             <span className="text-[10px] font-bold uppercase text-stone-500 block">Acreditação Oficial</span>
             <span className="font-semibold text-stone-900">{formData.alvara_med_mescti}</span>
-            <span className="block text-[11px] font-mono text-stone-500">NIF {formData.nif}</span>
+            <span className="block text-[11px] text-stone-500">
+              NIF <span className="font-mono">{formData.nif}</span>
+            </span>
           </div>
           <div className="bg-white p-3 rounded-xl border border-stone-200">
             <span className="text-[10px] font-bold uppercase text-stone-500 block">Localização</span>

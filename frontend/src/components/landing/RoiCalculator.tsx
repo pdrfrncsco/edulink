@@ -46,15 +46,15 @@ export default function RoiCalculator({ onOpenDemo }: RoiCalculatorProps) {
       <div className="rounded-3xl border border-stone-200/90 bg-white p-6 sm:p-10 shadow-xs grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         <div className="lg:col-span-6 space-y-6">
           <div className="space-y-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-teal-700">
-              Simulador Financeiro em Kwanzas (AOA)
+            <span className="text-xs font-semibold uppercase tracking-wider text-teal-700">
+              Cálculo por Estudante em Kwanzas (AOA)
             </span>
-            <h2 className="text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
-              Como transformar a EduLink em investimento de “Custo Zero”
+            <h2 className="font-heading text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
+              Simular o custo anual por estudante
             </h2>
-            <p className="text-sm text-stone-600">
-              Ao incluir o Passaporte Digital e o e-mail institucional na taxa de matrícula ou emissão
-              do cartão escolar, a escola paga a subscrição anual sem retirar liquidez do caixa.
+            <p className="text-sm text-stone-600 leading-relaxed">
+              Ao incluir o cartão escolar e o e-mail institucional na taxa de matrícula ou emissão de
+              cartão, a instituição cobre a anuidade sem pressionar a tesouraria.
             </p>
           </div>
 
@@ -145,54 +145,54 @@ export default function RoiCalculator({ onOpenDemo }: RoiCalculatorProps) {
         </div>
 
         <div className="lg:col-span-6">
-          <div className="rounded-3xl bg-stone-900 text-white p-6 sm:p-8 space-y-5 shadow-lg">
-            <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-4">
+          <div className="rounded-3xl bg-stone-900 border border-stone-800 text-white p-6 sm:p-8 space-y-5 shadow-sm">
+            <div className="flex items-center justify-between gap-2 border-b border-stone-800 pb-4">
               <div>
-                <span className="text-[11px] uppercase tracking-wider text-teal-300 font-bold block">
-                  Plano Recomendado
+                <span className="text-[11px] uppercase tracking-wider text-teal-300 font-semibold block">
+                  Plano Indicado
                 </span>
-                <p className="text-xl font-bold">{roiMetrics.planName}</p>
+                <p className="font-heading text-xl font-bold tracking-tight">{roiMetrics.planName}</p>
               </div>
               <div className="text-right">
-                <p className="text-2xl font-bold text-teal-300">
+                <p className="font-heading text-2xl font-bold tabular-nums text-teal-300">
                   {formatKz(roiMetrics.annualPrice)}
                 </p>
-                <span className="text-[11px] text-stone-400">por ano letivo</span>
+                <span className="text-[11px] text-stone-400">por ano lectivo</span>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4 text-xs">
-              <div className="rounded-2xl bg-white/5 border border-white/10 p-4">
+              <div className="rounded-2xl bg-stone-800/80 border border-stone-700 p-4">
                 <span className="text-stone-300 block">Custo diluído por aluno/ano</span>
-                <p className="text-lg font-bold text-white mt-1">
+                <p className="font-heading text-lg font-bold tabular-nums text-white mt-1">
                   {formatKz(roiMetrics.costPerStudentYear)}
                 </p>
-                <span className="text-[10px] text-teal-300">
-                  ≈ {formatKz(roiMetrics.costPerStudentYear / 12)} / mês
+                <span className="text-[11px] tabular-nums text-teal-300">
+                  aprox. {formatKz(roiMetrics.costPerStudentYear / 12)} / mês
                 </span>
               </div>
 
-              <div className="rounded-2xl bg-white/5 border border-white/10 p-4">
+              <div className="rounded-2xl bg-stone-800/80 border border-stone-700 p-4">
                 <span className="text-stone-300 block">Poupança face a agência web</span>
-                <p className="text-lg font-bold text-emerald-300 mt-1">
+                <p className="font-heading text-lg font-bold tabular-nums text-emerald-300 mt-1">
                   +{formatKz(roiMetrics.agencySavingsMin)}
                 </p>
-                <span className="text-[10px] text-stone-300">Site + SSL + DNS incluídos</span>
+                <span className="text-[11px] text-stone-300">Site, SSL e DNS incluídos</span>
               </div>
             </div>
 
-            <div className="rounded-2xl bg-teal-950/80 border border-teal-700/60 p-4 space-y-1.5">
+            <div className="rounded-2xl bg-stone-800 border border-stone-700 p-4 space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-teal-200">Arrecadação anual do Cartão Digital:</span>
+                <span className="text-stone-300">Receita anual do Cartão Digital:</span>
                 <span className="tabular-nums font-bold text-white">
                   {formatKz(roiMetrics.totalCardRevenue)}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-sm pt-1 border-t border-teal-800/70">
-                <span className="font-bold text-white">
+              <div className="flex items-center justify-between text-sm pt-1 border-t border-stone-700">
+                <span className="font-semibold text-white">
                   {roiMetrics.netSurplus >= 0
-                    ? 'Saldo Líquido Positivo para a Escola:'
-                    : 'Investimento Líquido Anual:'}
+                    ? 'Saldo Líquido para a Escola:'
+                    : 'Custo Líquido Anual:'}
                 </span>
                 <span
                   className={cn(
@@ -211,9 +211,9 @@ export default function RoiCalculator({ onOpenDemo }: RoiCalculatorProps) {
               size="lg"
               fullWidth
               onClick={() => onOpenDemo()}
-              className="bg-white text-stone-900 hover:bg-stone-100 font-semibold min-h-[44px]"
+              className="bg-teal-700 text-white hover:bg-teal-600 font-semibold min-h-[44px]"
             >
-              Pedir Proposta Personalizada para {calcStudents.toLocaleString('pt-AO')} Alunos
+              Calcular proposta para {calcStudents.toLocaleString('pt-AO')} alunos
             </Button>
           </div>
         </div>

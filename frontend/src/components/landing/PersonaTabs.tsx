@@ -5,24 +5,24 @@ import { Card, StatusBadge, TabPanel, Tabs } from '@/components/ui';
 import { PERSONA_DATA, type PersonaKey } from './data';
 
 const PERSONA_TABS: { id: PersonaKey; label: string }[] = [
-  { id: 'direcao', label: 'Direção & Secretaria' },
+  { id: 'direcao', label: 'Direção e Secretaria' },
   { id: 'docentes', label: 'Docentes' },
   { id: 'estudantes', label: 'Estudantes' },
 ];
 
-/** Interactive persona switcher using accessible keyboard-navigable tabs and panels. */
+/** Interactive persona switcher presenting tailored operational value per school role. */
 export default function PersonaTabs() {
   const [activePersona, setActivePersona] = useState<PersonaKey>('direcao');
 
   return (
-    <section id="ecossistema" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-8">
+    <section id="perfis" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-2 max-w-2xl">
-          <span className="text-xs font-bold uppercase tracking-wider text-teal-700">
-            Uma Plataforma, Três Públicos Beneficiados
+          <span className="text-xs font-semibold uppercase tracking-wider text-teal-700">
+            Perfis na Escola
           </span>
-          <h2 className="text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
-            Valor imediato para a direção, professores e estudantes
+          <h2 className="font-heading text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
+            O que muda no dia a dia da direção, docentes e estudantes
           </h2>
         </div>
 
@@ -49,8 +49,10 @@ export default function PersonaTabs() {
             <Card padding="lg" className="rounded-3xl space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-4">
                 <div className="space-y-1 max-w-2xl">
-                  <h3 className="text-lg font-bold text-stone-900">{persona.title}</h3>
-                  <p className="text-sm text-stone-600">{persona.subtitle}</p>
+                  <h3 className="font-heading text-lg font-bold tracking-tight text-stone-900">
+                    {persona.title}
+                  </h3>
+                  <p className="text-sm text-stone-600 leading-relaxed">{persona.subtitle}</p>
                 </div>
                 <StatusBadge
                   tone="brand"
@@ -61,19 +63,22 @@ export default function PersonaTabs() {
                 </StatusBadge>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5 pt-1">
                 {persona.items.map((feat, idx) => (
-                  <Card key={feat.title} variant="muted" padding="md" className="space-y-2">
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-6 h-6 rounded-lg bg-teal-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
-                        {idx + 1}
+                  <div
+                    key={feat.title}
+                    className="border-l-2 border-teal-700 pl-4 py-0.5 space-y-1"
+                  >
+                    <dt className="flex items-baseline gap-2 text-sm font-semibold text-stone-900">
+                      <span className="text-xs tabular-nums font-semibold text-teal-700">
+                        0{idx + 1}.
                       </span>
-                      <h4 className="text-sm font-bold text-stone-900">{feat.title}</h4>
-                    </div>
-                    <p className="text-xs text-stone-600 leading-relaxed">{feat.desc}</p>
-                  </Card>
+                      <span>{feat.title}</span>
+                    </dt>
+                    <dd className="text-xs text-stone-600 leading-relaxed">{feat.desc}</dd>
+                  </div>
                 ))}
-              </div>
+              </dl>
             </Card>
           </TabPanel>
         );

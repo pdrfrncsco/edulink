@@ -30,8 +30,8 @@ export default function AccreditationReadinessCard({
     <Card padding="md" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-bold text-stone-900">
-            Pré-Checagem de Acreditação Global — {schoolName}
+          <h3 className="font-heading text-sm font-bold tracking-tight text-stone-900">
+            Verificação Prévia de Acreditação: {schoolName}
           </h3>
           <p className="text-xs text-stone-500">
             Validação automática antes da submissão ao DNS.AO, Google, Microsoft e Canva.

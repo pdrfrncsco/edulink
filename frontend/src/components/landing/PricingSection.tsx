@@ -34,16 +34,16 @@ export default function PricingSection({ onOpenDemo }: PricingSectionProps) {
             <div
               key={plan.code}
               className={cn(
-                'rounded-3xl p-6 sm:p-7 flex flex-col justify-between space-y-6 border transition',
+                'rounded-3xl p-6 sm:p-7 flex flex-col justify-between space-y-6 transition',
                 plan.featured
-                  ? 'border-teal-600 bg-teal-50/40 shadow-lg ring-1 ring-teal-600/20'
-                  : 'border-stone-200/90 bg-white shadow-xs'
+                  ? 'border-2 border-teal-700 bg-white shadow-sm'
+                  : 'border border-stone-200/90 bg-white shadow-xs'
               )}
             >
               <div className="space-y-4">
                 <span
                   className={cn(
-                    'inline-block rounded-full px-3 py-1 text-[11px] font-bold',
+                    'inline-block rounded-full px-3 py-1 text-[11px] font-semibold',
                     plan.featured ? 'bg-teal-700 text-white' : 'bg-stone-100 text-stone-700'
                   )}
                 >
@@ -51,20 +51,26 @@ export default function PricingSection({ onOpenDemo }: PricingSectionProps) {
                 </span>
 
                 <div>
-                  <h3 className="text-xl font-bold text-stone-900">{plan.name}</h3>
+                  <h3 className="font-heading text-xl font-bold tracking-tight text-stone-900">
+                    {plan.name}
+                  </h3>
                   <div className="mt-2 flex items-baseline gap-1.5">
-                    <span className="text-3xl font-bold text-stone-900">
+                    <span className="font-heading tabular-nums text-3xl font-bold text-stone-900">
                       {formatKz(plan.price)}
                     </span>
                     <span className="text-xs font-semibold text-stone-500">{plan.period}</span>
                   </div>
-                  <p className="text-[11px] text-stone-500 mt-1">{plan.setupNote}</p>
+                  <p className="text-[11px] tabular-nums text-stone-500 mt-1">{plan.setupNote}</p>
                 </div>
 
                 <ul className="space-y-2.5 pt-3 border-t border-stone-200/80 text-xs text-stone-700">
                   {plan.features.map((item) => (
                     <li key={item} className="flex items-start gap-2">
-                      <Check className="h-3.5 w-3.5 text-teal-700 shrink-0 mt-0.5" aria-hidden="true" />
+                      <Check
+                        className="h-3.5 w-3.5 text-teal-700 shrink-0 mt-0.5"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
                       <span>{item}</span>
                     </li>
                   ))}
@@ -77,9 +83,9 @@ export default function PricingSection({ onOpenDemo }: PricingSectionProps) {
                   variant={plan.featured ? 'primary' : 'secondary'}
                   size="lg"
                   fullWidth
-                  className="text-xs font-bold"
+                  className="text-xs font-semibold"
                 >
-                  Registar escola neste plano
+                  Abrir conta neste plano
                 </ButtonLink>
                 <Button
                   type="button"
@@ -88,7 +94,7 @@ export default function PricingSection({ onOpenDemo }: PricingSectionProps) {
                   fullWidth
                   onClick={() => onOpenDemo()}
                 >
-                  Tirar dúvidas com a equipa
+                  Solicitar esclarecimento à equipa
                 </Button>
               </div>
             </div>

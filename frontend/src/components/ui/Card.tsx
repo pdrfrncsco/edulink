@@ -47,7 +47,7 @@ export function CardHeader({ className, children, ...props }: React.HTMLAttribut
 
 export function CardTitle({ className, children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h3 className={cn('text-base font-bold text-stone-900', className)} {...props}>
+    <h3 className={cn('font-heading text-base font-bold tracking-tight text-stone-900', className)} {...props}>
       {children}
     </h3>
   );

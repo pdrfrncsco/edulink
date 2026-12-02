@@ -4,12 +4,12 @@ export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'dan
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 export const BUTTON_VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: 'bg-teal-700 text-white hover:bg-teal-800 border border-transparent shadow-sm',
-  secondary: 'bg-stone-900 text-white hover:bg-stone-800 border border-transparent shadow-sm',
+  primary: 'bg-teal-700 text-white hover:bg-teal-800 border border-transparent shadow-xs',
+  secondary: 'bg-stone-900 text-white hover:bg-stone-800 border border-transparent shadow-xs',
   outline: 'bg-white text-stone-700 border border-stone-300 hover:bg-stone-50',
   ghost: 'bg-transparent text-stone-600 border border-transparent hover:bg-stone-100 hover:text-stone-900',
   danger: 'bg-red-50 text-red-700 border border-red-200 hover:bg-red-100',
-  'danger-solid': 'bg-red-600 text-white border border-transparent hover:bg-red-700 shadow-sm',
+  'danger-solid': 'bg-red-600 text-white border border-transparent hover:bg-red-700 shadow-xs',
 };
 
 export const BUTTON_SIZE_CLASSES: Record<ButtonSize, string> = {

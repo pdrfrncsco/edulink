@@ -25,7 +25,7 @@ export async function generateMetadata({
 
   if (!school) {
     return {
-      title: 'Instituição não encontrada — EduLink Angola',
+      title: 'Instituição não encontrada · EduLink Angola',
       robots: { index: false, follow: false },
     };
   }
@@ -35,10 +35,10 @@ export async function generateMetadata({
   const nav = await getSiteNavigationContext(domain, host);
 
   return {
-    title: `${school.name} — Portal Oficial`,
+    title: `${school.name} · Portal Oficial`,
     description:
       school.about_text ||
-      `${school.name} (${school.municipality}, ${school.province}) — Instituição de ensino acreditada em Angola (${school.alvara_med_mescti}).`,
+      `${school.name} (${school.municipality}, ${school.province}) · Instituição de ensino acreditada em Angola (${school.alvara_med_mescti}).`,
     alternates: {
       canonical: nav.canonicalOrigin,
     },
@@ -61,7 +61,7 @@ export default async function SchoolSitePage({
     notFound();
   }
 
-  const brandColor = school.primary_color || '#0D9488';
+  const brandColor = school.primary_color || '#0F766E';
   const brandForeground = getContrastTextColor(brandColor);
   const effectiveHost = school.effective_site_host || school.domain || domain;
   const isDemo = !school.domain;
@@ -85,8 +85,9 @@ export default async function SchoolSitePage({
 
       {isDemo && (
         <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-center text-xs text-amber-950 font-medium">
-          Pré-visualização institucional em <strong>{effectiveHost}</strong> — domínio definitivo{' '}
-          <code>.edu.ao</code> em fase de registo.
+          Pré-visualização institucional em{' '}
+          <strong className="font-mono">{effectiveHost}</strong>. Domínio definitivo{' '}
+          <code className="font-mono">.edu.ao</code> em fase de registo.
         </div>
       )}
 

@@ -31,11 +31,11 @@ export default function PassportCard({
     }
   };
 
-  // Overlay a subtle dark scrim over dynamic school colors so white text always keeps WCAG AA contrast.
+  // Solid dark scrim over dynamic school color keeps WCAG AA contrast without linear gradients.
   const cardBgStyle = isSuspended
     ? undefined
     : {
-        background: `linear-gradient(145deg, rgba(17, 24, 39, 0.35) 0%, rgba(17, 24, 39, 0.85) 100%), ${passport.schoolPrimaryColor || '#0D9488'}`,
+        backgroundColor: passport.schoolPrimaryColor || '#0F766E',
       };
 
   return (
@@ -49,7 +49,10 @@ export default function PassportCard({
             : 'border-white/15'
         )}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-white/15 pb-4">
+        {!isSuspended && (
+          <div className="pointer-events-none absolute inset-0 bg-stone-950/60" aria-hidden="true" />
+        )}
+        <div className="relative z-10 flex items-center justify-between gap-2 border-b border-white/15 pb-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <ServiceBrandMark
               name={passport.schoolName}
@@ -64,7 +67,9 @@ export default function PassportCard({
                   ? 'Passaporte Académico · MESCTI'
                   : 'Passaporte Escolar · MED'}
               </span>
-              <h1 className="text-sm font-bold tracking-tight text-white truncate">{passport.schoolName}</h1>
+              <h1 className="font-heading text-sm font-bold tracking-tight text-white truncate">
+                {passport.schoolName}
+              </h1>
             </div>
           </div>
 
@@ -82,7 +87,7 @@ export default function PassportCard({
           </StatusBadge>
         </div>
 
-        <div className="py-5 space-y-3">
+        <div className="relative z-10 py-5 space-y-3">
           <div>
             <span className="text-[10px] uppercase font-semibold text-white/80 block">
               {isTeacher ? 'Docente Verificado' : 'Estudante Verificado'}
@@ -127,7 +132,7 @@ export default function PassportCard({
           </div>
         </div>
 
-        <div className="mt-1 bg-white text-stone-900 rounded-2xl p-4 flex flex-col items-center justify-center space-y-2 shadow-inner">
+        <div className="relative z-10 mt-1 bg-white text-stone-900 rounded-2xl p-4 flex flex-col items-center justify-center space-y-2 shadow-xs">
           {qrDataUrl ? (
             <button
               type="button"

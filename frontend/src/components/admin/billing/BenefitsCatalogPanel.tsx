@@ -229,7 +229,7 @@ export default function BenefitsCatalogPanel({
       {isPlatformAdmin && generatedApiKey && (
         <AlertBanner
           tone="warning"
-          title={`API Key POS — ${generatedApiKey.partnerName} (exibição única)`}
+          title={`API Key POS · ${generatedApiKey.partnerName} (exibição única)`}
           onDismiss={() => setGeneratedApiKey(null)}
           dismissLabel="Fechar aviso da API Key"
           action={
@@ -306,7 +306,7 @@ export default function BenefitsCatalogPanel({
       <Modal
         open={Boolean(logoModalPartner)}
         onClose={() => !busy && setLogoModalPartner(null)}
-        title={logoModalPartner ? `Logótipo — ${logoModalPartner.name}` : 'Gerir Logótipo'}
+        title={logoModalPartner ? `Logótipo de ${logoModalPartner.name}` : 'Gerir Logótipo'}
         description="Envie uma imagem PNG, SVG, WebP ou JPEG (até 2 MB) e confira o contraste em três contextos reais."
         size="lg"
       >

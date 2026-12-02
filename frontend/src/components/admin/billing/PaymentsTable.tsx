@@ -141,10 +141,10 @@ export default function PaymentsTable({
                 Aguardar liquidação {pay.method_label}
               </span>
             )
+          ) : pay.invoice_number ? (
+            <span className="text-xs font-mono text-stone-700">{pay.invoice_number}</span>
           ) : (
-            <span className="text-xs font-mono text-stone-700">
-              {pay.invoice_number || 'Liquidado'}
-            </span>
+            <span className="text-xs font-medium text-emerald-700">Liquidado</span>
           )}
         </div>
       ),

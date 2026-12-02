@@ -110,8 +110,8 @@ export default function ShowcaseLogoStrip() {
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-            Ecossistema Académico &amp; Parceiros em Angola
+          <h2 className="font-heading text-xs font-semibold uppercase tracking-wider text-stone-500">
+            Serviços Académicos e Parceiros em Angola
           </h2>
           <span className="text-xs text-stone-500">
             Integrado com domínio oficial <span className="font-mono text-stone-700">.edu.ao</span> e

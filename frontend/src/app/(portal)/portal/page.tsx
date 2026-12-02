@@ -47,7 +47,7 @@ export default function PortalStudentPage() {
     <div className="w-full max-w-md mx-auto pb-24 space-y-4">
       {portal.isOfflineCache && (
         <AlertBanner tone="warning">
-          <p>Modo offline ativo — a exibir o último cartão assinado neste dispositivo.</p>
+          <p>Modo offline ativo. A exibir o último cartão assinado neste dispositivo.</p>
           {portal.passport?.tokenExpiresAt && (
             <p className="font-semibold mt-0.5">
               {portal.isTokenExpired

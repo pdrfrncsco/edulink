@@ -130,7 +130,7 @@ export default function StepDomain({
             ))}
             <label
               htmlFor="school-primary-color"
-              className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-mono text-stone-700 cursor-pointer"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-stone-200/90 bg-white text-xs tabular-nums font-medium text-stone-700 cursor-pointer"
             >
               <input
                 id="school-primary-color"

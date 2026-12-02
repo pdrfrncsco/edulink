@@ -34,12 +34,12 @@ export default function OpsSchoolInspector({
   return (
     <Card padding="md" className="space-y-5">
       <div>
-        <h2 className="text-base font-bold text-stone-900">
-          3. Revisão Documental, Pipeline &amp; Feature Flags — {selectedSchool.name}
+        <h2 className="font-heading text-base font-bold tracking-tight text-stone-900">
+          3. Revisão Documental, Ativação e Módulos: {selectedSchool.name}
         </h2>
         <p className="text-xs text-stone-600">
-          Valide os comprovativos submetidos no onboarding, atualize os estados do pipeline
-          chave-na-mão e ative módulos das Fases 2 e 3 para esta instituição.
+          Valide os comprovativos submetidos no cadastro, atualize os estados de ativação técnica e
+          configure os módulos das Fases 2 e 3 para esta instituição.
         </p>
       </div>
 

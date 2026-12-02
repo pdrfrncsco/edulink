@@ -95,10 +95,16 @@ export default function AdminSectionHeader({
               rel="noopener noreferrer"
               variant="outline"
               size="md"
-              className="min-h-[38px] bg-stone-50 px-3 py-2 font-mono text-stone-800 hover:bg-stone-100"
+              className="min-h-[38px] bg-stone-50 px-3 py-2 text-stone-800 hover:bg-stone-100"
               rightIcon={<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />}
             >
-              {isLocalHostBrowser ? `Pré-visualizar Site (${effectiveHost})` : effectiveHost}
+              {isLocalHostBrowser ? (
+                <span>
+                  Pré-visualizar Site (<span className="font-mono">{effectiveHost}</span>)
+                </span>
+              ) : (
+                <span className="font-mono">{effectiveHost}</span>
+              )}
             </ButtonLink>
           )}
         </div>

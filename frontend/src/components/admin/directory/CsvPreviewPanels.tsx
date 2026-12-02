@@ -76,7 +76,7 @@ export default function CsvPreviewPanels({ analysis, onDownloadSample }: CsvPrev
           {analysis.headers.length > 0 && (
             <p className="text-xs">
               Colunas lidas na linha 1:{' '}
-              <span className="font-mono break-all">{analysis.headers.join(' | ')}</span>
+              <span className="font-medium text-stone-800 break-all">{analysis.headers.join(' | ')}</span>
             </p>
           )}
         </div>
@@ -89,7 +89,7 @@ export default function CsvPreviewPanels({ analysis, onDownloadSample }: CsvPrev
       key: 'line',
       header: 'Linha',
       isRowHeader: true,
-      cellClassName: 'font-mono text-xs whitespace-nowrap text-stone-700',
+      cellClassName: 'tabular-nums text-xs whitespace-nowrap text-stone-700',
       render: (issue) => `Linha ${issue.lineNumber}`,
     },
     {
@@ -100,7 +100,7 @@ export default function CsvPreviewPanels({ analysis, onDownloadSample }: CsvPrev
         <div>
           <p className="font-medium text-stone-900 text-xs">{issue.displayName}</p>
           {issue.biOrId && (
-            <p className="text-[11px] font-mono text-stone-500 mt-0.5">{issue.biOrId}</p>
+            <p className="text-[11px] tabular-nums text-stone-500 mt-0.5">{issue.biOrId}</p>
           )}
         </div>
       ),
@@ -139,7 +139,7 @@ export default function CsvPreviewPanels({ analysis, onDownloadSample }: CsvPrev
     {
       key: 'line',
       header: 'Linha',
-      cellClassName: 'font-mono text-xs whitespace-nowrap text-stone-500',
+      cellClassName: 'tabular-nums text-xs whitespace-nowrap text-stone-500',
       render: (row) => `${row.lineNumber}`,
     },
     {
@@ -152,7 +152,7 @@ export default function CsvPreviewPanels({ analysis, onDownloadSample }: CsvPrev
     {
       key: 'bi',
       header: 'BI / Processo',
-      cellClassName: 'font-mono text-xs whitespace-nowrap text-stone-700',
+      cellClassName: 'tabular-nums text-xs whitespace-nowrap text-stone-700',
       render: (row) => row.biOrId || <span className="text-stone-400">Automático (PROC-...)</span>,
     },
     {

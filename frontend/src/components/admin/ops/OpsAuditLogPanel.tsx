@@ -53,13 +53,14 @@ export default function OpsAuditLogPanel({
     {
       key: 'actor',
       header: 'Operador',
-      cellClassName: 'font-mono text-xs text-stone-600',
-      render: (log) => log.actor_email || 'Sistema',
+      cellClassName: 'text-xs text-stone-600',
+      render: (log) =>
+        log.actor_email ? <span className="font-mono">{log.actor_email}</span> : 'Sistema',
     },
     {
       key: 'date',
       header: 'Data',
-      cellClassName: 'text-xs text-stone-500 whitespace-nowrap',
+      cellClassName: 'tabular-nums text-xs text-stone-500 whitespace-nowrap',
       render: (log) => formatDateTimeAO(log.created_at),
     },
   ];

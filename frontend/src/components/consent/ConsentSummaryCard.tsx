@@ -56,7 +56,7 @@ export default function ConsentSummaryCard({ consent }: ConsentSummaryCardProps)
         <div className="space-y-3 text-xs text-stone-700">
           <p>
             Assinado por <strong>{consent.guardian_full_name}</strong> (BI:{' '}
-            <span className="font-mono">{consent.guardian_bi}</span>).
+            <span className="tabular-nums font-medium">{consent.guardian_bi}</span>).
           </p>
           <ButtonLink
             href={`${API_BASE}/compliance/consents/download-by-token/?token=${encodeURIComponent(

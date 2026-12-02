@@ -75,14 +75,16 @@ function ConsentContent() {
   };
 
   return (
-    <main className="min-h-screen bg-[#f8f7f4] flex items-center justify-center p-4">
+    <main className="min-h-screen bg-stone-50 flex items-center justify-center p-4">
       <Card padding="lg" className="w-full max-w-lg rounded-3xl space-y-6">
         <div className="border-b border-stone-100 pb-4 space-y-2">
-          <StatusBadge tone="brand">APD Angola • Lei n.º 22/11</StatusBadge>
-          <h1 className="text-xl font-bold text-stone-900">Termo de Consentimento Parental</h1>
-          <p className="text-xs text-stone-500">
+          <StatusBadge tone="brand">APD Angola · Lei n.º 22/11</StatusBadge>
+          <h1 className="font-heading text-xl font-bold tracking-tight text-stone-900">
+            Termo de Consentimento Parental
+          </h1>
+          <p className="text-xs text-stone-600">
             Autorização do Encarregado de Educação para emissão de conta académica{' '}
-            <code>.edu.ao</code> e Cartão Digital.
+            <code className="font-mono text-teal-800">.edu.ao</code> e Cartão Digital.
           </p>
         </div>
 

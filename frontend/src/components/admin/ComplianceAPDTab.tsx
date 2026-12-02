@@ -143,7 +143,7 @@ export default function ComplianceAPDTab({
       );
       onFeedback({
         type: 'success',
-        message: `Dossiê APD gerado (${res.submission_type}) — pronto para protocolo!`,
+        message: `Dossiê APD gerado (${res.submission_type}). Pronto para protocolo.`,
       });
       await loadCompliance();
     } catch (err: any) {

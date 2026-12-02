@@ -174,18 +174,18 @@ export default function DemoModal({ open, initialSchool, onClose }: DemoModalPro
               rel="noopener noreferrer"
               size="lg"
               fullWidth
-              className="bg-emerald-600 hover:bg-emerald-700 text-xs font-bold"
+              className="bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold"
             >
-              Enviar pedido pelo WhatsApp
+              Enviar pedido por WhatsApp
             </ButtonLink>
             <ButtonLink
               href={ADMIN_URL}
               variant="secondary"
               size="lg"
               fullWidth
-              className="text-xs font-bold"
+              className="text-xs font-semibold"
             >
-              Ou abrir conta da secretaria agora
+              Abrir conta da secretaria
             </ButtonLink>
           </div>
         </div>

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Building2 } from 'lucide-react';
+import { getContrastTextColor } from '@/lib/formatters';
 import { cn } from './cn';
 
 export type DigitalServiceKey =
@@ -140,8 +141,11 @@ export function ServiceBrandMark({
         fallbackSvg
       ) : accentColor ? (
         <span
-          className="flex h-full w-full items-center justify-center text-white font-bold"
-          style={{ backgroundColor: accentColor }}
+          className="flex h-full w-full items-center justify-center font-bold"
+          style={{
+            backgroundColor: accentColor,
+            color: getContrastTextColor(accentColor),
+          }}
           aria-hidden="true"
         >
           {labelInitial}

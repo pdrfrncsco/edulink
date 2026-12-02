@@ -8,9 +8,9 @@ const STATIC_SITE_ORIGIN = buildAppOrigin(
 );
 
 export const metadata: Metadata = {
-  title: 'EduLink Angola — Domínio .edu.ao, Google Workspace, Microsoft 365 e Cartão Digital',
+  title: 'EduLink Angola: Domínio .edu.ao, Google Workspace, Microsoft 365 e Cartão Digital',
   description:
-    'Infraestrutura chave-na-mão para escolas, colégios e universidades em Angola: registo .edu.ao, site institucional automático, Google Workspace, Microsoft 365, Canva Educação, Passaporte QR e conformidade APD (Lei n.º 22/11).',
+    'Registo de domínio .edu.ao, site institucional, Google Workspace, Microsoft 365, Canva Educação, Passaporte QR e dossiê APD (Lei n.º 22/11) para escolas e universidades em Angola.',
   keywords: [
     'EduLink Angola',
     'domínio edu.ao',
@@ -24,9 +24,9 @@ export const metadata: Metadata = {
     canonical: STATIC_SITE_ORIGIN,
   },
   openGraph: {
-    title: 'EduLink Angola — Transformação Digital Chave-na-Mão para Escolas e IES',
+    title: 'EduLink Angola: Domínio .edu.ao, Site Escolar e Contas Académicas',
     description:
-      'Domínio .edu.ao, site institucional, e-mails académicos, Google, Microsoft, Canva Educação e conformidade APD num único pacote em Kwanzas.',
+      'Domínio .edu.ao, site institucional, e-mails académicos, Google, Microsoft, Canva Educação e dossiê APD em Kwanzas.',
     url: STATIC_SITE_ORIGIN,
     siteName: 'EduLink Angola',
     locale: 'pt_AO',

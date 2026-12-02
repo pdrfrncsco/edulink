@@ -170,7 +170,7 @@ export default function BenefitsTab({
               />
               <div className="min-w-0">
                 <p className="text-xs font-bold text-stone-900 truncate">
-                  {checkoutOffer.partner_name} — {checkoutOffer.title}
+                  {checkoutOffer.partner_name} · {checkoutOffer.title}
                 </p>
                 <p className="text-xs tabular-nums text-teal-800 font-semibold">
                   Total: {formatAOA(checkoutOffer.price_aoa)}

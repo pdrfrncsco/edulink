@@ -53,17 +53,17 @@ export default function SubscriptionForm({
                   {p.billing_type === 'ONE_TIME' || p.code === 'SETUP_DIGITAL'
                     ? 'Taxa Única'
                     : 'Anual'}
-                  ) — {formatAOA(p.price_aoa)}
+                  ) · {formatAOA(p.price_aoa)}
                 </option>
               ))
             ) : (
               <>
                 <option value="SETUP_DIGITAL">
-                  Setup Escola Digital (Taxa Única) — 150.000,00 Kz
+                  Setup Escola Digital (Taxa Única) · 150.000,00 Kz
                 </option>
-                <option value="ESSENCIAL">EduLink Essencial (Anual) — 240.000,00 Kz</option>
-                <option value="PRO">EduLink Pro (Anual) — 480.000,00 Kz</option>
-                <option value="CAMPUS">EduLink Campus (Anual) — 1.200.000,00 Kz</option>
+                <option value="ESSENCIAL">EduLink Essencial (Anual) · 240.000,00 Kz</option>
+                <option value="PRO">EduLink Pro (Anual) · 480.000,00 Kz</option>
+                <option value="CAMPUS">EduLink Campus (Anual) · 1.200.000,00 Kz</option>
               </>
             )}
           </Select>

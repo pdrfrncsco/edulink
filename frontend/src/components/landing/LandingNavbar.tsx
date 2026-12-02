@@ -6,11 +6,11 @@ import { ADMIN_URL, PORTAL_URL } from './data';
 
 const NAV_LINKS = [
   { href: '#simulador', label: 'Simulador' },
-  { href: '#ecossistema', label: 'Benefícios' },
-  { href: '#como-funciona', label: 'Como Funciona' },
-  { href: '#calculadora', label: 'Calculadora AOA' },
+  { href: '#perfis', label: 'Perfis' },
+  { href: '#como-funciona', label: 'Etapas' },
+  { href: '#calculadora', label: 'Simular Custos' },
   { href: '#planos', label: 'Planos' },
-  { href: '#faq', label: 'FAQ' },
+  { href: '#faq', label: 'Perguntas' },
 ];
 
 /** Sticky public navbar with keyboard-accessible mobile disclosure menu. */

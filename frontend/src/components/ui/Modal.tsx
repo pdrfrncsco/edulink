@@ -121,7 +121,7 @@ export function Modal({
       aria-describedby={description ? descriptionId : undefined}
       {...closedByProp}
       className={cn(
-        'm-auto w-[calc(100%-2rem)] rounded-3xl border border-stone-200 bg-white p-0 text-stone-900 shadow-2xl',
+        'm-auto w-[calc(100%-2rem)] rounded-3xl border border-stone-200/90 bg-white p-0 text-stone-900 shadow-lg',
         SIZE_CLASSES[size],
         className
       )}
@@ -130,11 +130,11 @@ export function Modal({
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
             {eyebrow && (
-              <span className="block text-[10px] font-bold uppercase tracking-wider text-teal-700">
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-teal-700">
                 {eyebrow}
               </span>
             )}
-            <h1 id={titleId} className="text-lg font-bold text-stone-900 leading-snug">
+            <h1 id={titleId} className="font-heading text-lg font-bold tracking-tight text-stone-900 leading-snug">
               {title}
             </h1>
             {description && (

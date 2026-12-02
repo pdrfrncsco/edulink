@@ -11,10 +11,10 @@ export async function generateMetadata({
   const { domain } = await params;
   const school = await getPublicSchoolData(domain);
   if (!school) {
-    return { title: 'Política de Privacidade — Não encontrada' };
+    return { title: 'Política de Privacidade · Não encontrada' };
   }
   return {
-    title: `Política de Privacidade e Proteção de Dados — ${school.name}`,
+    title: `Política de Privacidade e Proteção de Dados · ${school.name}`,
     description: `Enquadramento de tratamento de dados escolares de ${school.name} ao abrigo da Lei n.º 22/11 (APD, Angola).`,
   };
 }
@@ -36,17 +36,17 @@ export default async function SchoolPrivacyPage({
 
   return (
     <div className="min-h-screen bg-stone-50 text-stone-900 py-10 px-4 sm:px-6">
-      <div className="max-w-3xl mx-auto bg-white border border-stone-200 rounded-3xl p-6 sm:p-10 shadow-sm space-y-6">
+      <div className="max-w-3xl mx-auto bg-white border border-stone-200/90 rounded-3xl p-6 sm:p-10 shadow-xs space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-4">
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-teal-800">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-800">
               Conformidade APD · Lei n.º 22/11 (Angola)
             </span>
-            <h1 className="text-xl sm:text-2xl font-bold text-stone-900 mt-1">
+            <h1 className="font-heading text-xl sm:text-2xl font-bold tracking-tight text-stone-900 mt-1">
               Política de Privacidade e Proteção de Dados Escolares
             </h1>
             <p className="text-xs text-stone-500 mt-0.5">
-              {school.name} ({effectiveHost}) • {school.alvara_med_mescti}
+              {school.name} (<span className="font-mono">{effectiveHost}</span>) · {school.alvara_med_mescti}
             </p>
           </div>
           <a

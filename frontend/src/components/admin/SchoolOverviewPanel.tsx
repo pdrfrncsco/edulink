@@ -96,7 +96,7 @@ export default function SchoolOverviewPanel({
 
         <Card padding="sm">
           <span className="text-[11px] font-semibold uppercase text-stone-500">Docentes</span>
-          <p className="text-2xl font-bold text-stone-900 mt-1">
+          <p className="text-2xl font-bold tabular-nums text-stone-900 mt-1">
             {activeSchool.total_teachers ?? 0}
           </p>
           <span className="mt-2 block text-[11px] text-stone-500">
@@ -108,11 +108,11 @@ export default function SchoolOverviewPanel({
 
         <Card padding="sm">
           <span className="text-[11px] font-semibold uppercase text-stone-500">Dossiê Documental</span>
-          <p className="text-2xl font-bold text-stone-900 mt-1">
+          <p className="text-2xl font-bold tabular-nums text-stone-900 mt-1">
             {activeSchool.documents_uploaded_count ?? 0} / 4
           </p>
-          <span className="mt-2 block text-[11px] font-mono text-stone-500 truncate">
-            NIF {activeSchool.nif} · {activeSchool.alvara_med_mescti}
+          <span className="mt-2 block text-[11px] text-stone-500 truncate">
+            NIF <span className="font-mono">{activeSchool.nif}</span> · {activeSchool.alvara_med_mescti}
           </span>
         </Card>
 
@@ -136,11 +136,11 @@ export default function SchoolOverviewPanel({
         </Card>
       </div>
 
-      {/* Turnkey Digital Activation Pipeline */}
+      {/* Institutional Digital Activation Pipeline */}
       <Card padding="md" className="space-y-4">
         <div>
-          <h2 className="text-sm font-bold text-stone-900">
-            Pipeline de Ativação Digital Chave-na-Mão
+          <h2 className="font-heading text-sm font-bold tracking-tight text-stone-900">
+            Estado de Ativação Institucional
           </h2>
           <p className="text-xs text-stone-500">
             Acompanhamento das acreditações oficiais geridas em nome de {activeSchool.name}.

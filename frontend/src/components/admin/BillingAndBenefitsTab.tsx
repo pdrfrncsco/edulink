@@ -165,7 +165,7 @@ export default function BillingAndBenefitsTab({
 
         {isPlatformAdmin && !schoolId && activeSubTab !== 'benefits' && (
           <StatusBadge tone="warning" className="whitespace-normal">
-            A exibir todas as escolas — selecione uma na barra superior para filtrar ou contratar
+            A exibir todas as escolas. Selecione uma na barra superior para filtrar ou contratar
             plano
           </StatusBadge>
         )}

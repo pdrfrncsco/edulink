@@ -71,7 +71,7 @@ export default function StepDocs({
               invalid={invalid}
               aria-describedby={describedBy}
               autoComplete="street-address"
-              placeholder="Ex.: Via AL14, Bairro Camama, Talatona — Luanda"
+              placeholder="Ex.: Via AL14, Bairro Camama, Talatona, Luanda"
               value={formData.address}
               onChange={(e) => onUpdateField('address', e.target.value)}
             />
@@ -86,7 +86,7 @@ export default function StepDocs({
               Documentos Oficiais (PDF, PNG ou JPG)
             </h3>
             <p className="text-[11px] text-stone-600">
-              Pode anexar já ou completar depois — para demonstrações comerciais, o upload é opcional.
+              Pode anexar já ou completar depois. Para demonstrações comerciais, o envio é opcional.
             </p>
           </div>
           <StatusBadge tone="neutral" className="bg-white">
@@ -125,7 +125,7 @@ export default function StepDocs({
                   className="block w-full text-xs text-stone-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-800 hover:file:bg-teal-100"
                 />
                 {file && (
-                  <p className="text-[11px] font-mono text-emerald-700 flex items-center gap-1 min-w-0">
+                  <p className="text-[11px] tabular-nums text-emerald-700 flex items-center gap-1 min-w-0">
                     <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span className="truncate">
                       {file.name} ({Math.max(1, Math.round(file.size / 1024))} KB)

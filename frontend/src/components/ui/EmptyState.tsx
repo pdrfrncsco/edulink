@@ -31,11 +31,11 @@ export function EmptyState({
       )}
       {...props}
     >
-      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white border border-stone-200 text-stone-500 shadow-sm">
-        {icon ?? <Inbox className="h-5 w-5" aria-hidden="true" />}
+      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white border border-stone-200/90 text-stone-500 shadow-xs">
+        {icon ?? <Inbox className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
       </div>
       <div className="space-y-1 max-w-md">
-        <p className="text-sm font-bold text-stone-800">{title}</p>
+        <p className="font-heading text-sm font-semibold tracking-tight text-stone-900">{title}</p>
         {description && <p className="text-xs text-stone-500 leading-relaxed">{description}</p>}
       </div>
       {action && <div className="pt-1">{action}</div>}
