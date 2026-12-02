@@ -29,6 +29,7 @@ urlpatterns = [
     path('system-health/', SystemHealthAPIView.as_view(), name='system-health'),
     path('onboard/', SchoolOnboardAPIView.as_view(), name='school-onboard'),
     path('<uuid:school_id>/logo/', SchoolLogoView.as_view(), name='school-logo'),
+    path('<uuid:school_id>/logo', SchoolLogoView.as_view(), name='school-logo-noslash'),
     path(
         '<uuid:school_id>/documents/',
         SchoolOnboardingDocumentListCreateView.as_view(),

@@ -1,19 +1,37 @@
 export interface BenefitPartner {
   id: string;
   name: string;
+  partner_kind?: 'PARTNER' | 'DIGITAL_SERVICE';
+  partner_kind_label?: string;
+  service_key?: string | null;
   category: 'TELECOM' | 'BOOKSTORE' | 'SOFTWARE' | 'BANKING' | 'TRANSPORT_CULTURE';
   description: string;
   discount_label: string;
   eligible_roles: string[];
   website_url: string;
+  logo_url?: string | null;
   is_active: boolean;
   has_api_key: boolean;
+}
+
+export interface PublicShowcasePartner {
+  id: string;
+  name: string;
+  partner_kind: 'PARTNER' | 'DIGITAL_SERVICE';
+  service_key: string | null;
+  category: BenefitPartner['category'];
+  discount_label: string;
+  website_url: string;
+  logo_url: string | null;
 }
 
 export interface BenefitOffer {
   id: string;
   partner: string;
   partner_name: string;
+  partner_kind?: 'PARTNER' | 'DIGITAL_SERVICE';
+  partner_service_key?: string | null;
+  partner_logo_url?: string | null;
   partner_category: string;
   discount_label: string;
   partner_discount?: string;

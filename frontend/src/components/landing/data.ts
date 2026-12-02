@@ -34,7 +34,7 @@ export const PERSONA_DATA: Record<
     highlight: 'Operação 100% em Kwanzas com Fatura Eletrónica AGT',
     items: [
       {
-        title: 'Site Oficial + Domínio .edu.ao Chave-na-Mão',
+        title: 'Site Oficial + Domínio .edu.ao Integrado',
         desc: 'Submetemos o pedido no DNS.AO, configuramos Cloudflare/SSL automaticamente e publicamos o site pronto para auditoria da Google e Microsoft.',
       },
       {
@@ -190,7 +190,7 @@ export const PROBLEM_HIGHLIGHTS = [
   },
   {
     tag: 'Google · MS · Canva',
-    title: 'Acreditação chave-na-mão',
+    title: 'Acreditação oficial integrada',
     desc: 'Preparamos e acompanhamos a aprovação oficial usando o Alvará MED/MESCTI em nome da sua instituição.',
   },
   {

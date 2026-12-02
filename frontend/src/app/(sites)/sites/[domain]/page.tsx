@@ -9,7 +9,11 @@ import SchoolSiteHeader from '@/components/sites/SchoolSiteHeader';
 import SchoolSiteHero from '@/components/sites/SchoolSiteHero';
 import { buildSchoolStructuredData } from '@/components/sites/structuredData';
 import { getContrastTextColor } from '@/lib/formatters';
-import { getPublicSchoolData, getSiteNavigationContext } from '@/lib/siteServerContext';
+import {
+  getPublicSchoolData,
+  getPublicShowcaseLogos,
+  getSiteNavigationContext,
+} from '@/lib/siteServerContext';
 
 export async function generateMetadata({
   params,
@@ -48,7 +52,10 @@ export default async function SchoolSitePage({
   params: Promise<{ domain: string }>;
 }) {
   const { domain } = await params;
-  const school = await getPublicSchoolData(domain);
+  const [school, serviceLogos] = await Promise.all([
+    getPublicSchoolData(domain),
+    getPublicShowcaseLogos(),
+  ]);
 
   if (!school || !school.is_active) {
     notFound();
@@ -107,6 +114,7 @@ export default async function SchoolSitePage({
         <SchoolEcosystemGrid
           mailDomain={school.domain || effectiveHost}
           isCanvaFree={isCanvaFree}
+          serviceLogos={serviceLogos}
         />
 
         <SchoolAccreditationSection

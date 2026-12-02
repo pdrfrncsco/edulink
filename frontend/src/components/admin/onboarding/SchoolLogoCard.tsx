@@ -1,10 +1,8 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
-import { Trash2, Upload } from 'lucide-react';
-import { Button, Card } from '@/components/ui';
+import React, { useState } from 'react';
+import { Card, LogoUploaderStudio } from '@/components/ui';
 import { authFetch } from '@/lib/auth';
-import { getContrastTextColor } from '@/lib/formatters';
 import type { FeedbackState, School } from '../types';
 
 interface SchoolLogoCardProps {
@@ -13,18 +11,24 @@ interface SchoolLogoCardProps {
   onSchoolUpdated: () => void | Promise<void>;
 }
 
-/** Direct raster emblem upload/removal card updating `School.logo_url` without external URLs. */
+/** Direct raster emblem upload/removal card backed by `LogoUploaderStudio`. */
 export default function SchoolLogoCard({
   school,
   onFeedback,
   onSchoolUpdated,
 }: SchoolLogoCardProps) {
-  const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
-  const handleFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const initials =
+    school.name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0] || '')
+      .join('')
+      .toUpperCase() || 'ED';
+
+  const handleUploadLogo = async (file: File) => {
     setBusy(true);
     onFeedback(null);
     try {
@@ -41,11 +45,11 @@ export default function SchoolLogoCard({
         message: `Logótipo de ${school.name} atualizado no site oficial e no Cartão Digital.`,
       });
       await onSchoolUpdated();
-    } catch (err: any) {
-      onFeedback({ type: 'error', message: err.message || 'Falha ao enviar logótipo.' });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Falha ao enviar logótipo.';
+      onFeedback({ type: 'error', message: msg });
     } finally {
       setBusy(false);
-      if (fileRef.current) fileRef.current.value = '';
     }
   };
 
@@ -56,74 +60,52 @@ export default function SchoolLogoCard({
       const res = await authFetch(`/tenants/${school.id}/logo/`, { method: 'DELETE' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Não foi possível remover o logótipo.');
-      onFeedback({ type: 'success', message: 'Logótipo removido.' });
+      onFeedback({ type: 'success', message: 'Logótipo institucional removido.' });
       await onSchoolUpdated();
-    } catch (err: any) {
-      onFeedback({ type: 'error', message: err.message });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Falha ao remover logótipo.';
+      onFeedback({ type: 'error', message: msg });
     } finally {
       setBusy(false);
     }
   };
 
-  const brandColor = school.primary_color || '#0D9488';
-
   return (
-    <Card padding="md" className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-      <div className="flex items-center gap-3.5 min-w-0">
-        {school.logo_url ? (
-          <img
-            src={school.logo_url}
-            alt={`Emblema de ${school.name}`}
-            className="w-12 h-12 rounded-xl border border-stone-200 bg-white object-contain p-1 shrink-0"
-          />
-        ) : (
-          <div
-            className="w-12 h-12 rounded-xl flex items-center justify-center font-bold text-sm shrink-0"
-            style={{ backgroundColor: brandColor, color: getContrastTextColor(brandColor) }}
-          >
-            {school.name.slice(0, 2).toUpperCase()}
-          </div>
-        )}
-        <div className="min-w-0">
-          <h3 className="text-sm font-bold text-stone-900">Identidade Visual &amp; Logótipo</h3>
-          <p className="text-xs text-stone-500">
-            Envie o emblema oficial em PNG, JPG ou WebP (máx. 2 MB) para o site escolar e Cartão QR.
+    <Card padding="md" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold tracking-tight text-stone-900">
+            Logótipo Oficial da Instituição
+          </h3>
+          <p className="text-xs text-stone-600">
+            Aplicado no cabeçalho do site escolar e no Cartão Digital QR dos estudantes e docentes.
           </p>
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-          onChange={handleFilePick}
-          className="hidden"
-          aria-label="Selecionar ficheiro de logótipo"
-        />
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          loading={busy}
-          onClick={() => fileRef.current?.click()}
-          leftIcon={<Upload className="h-3.5 w-3.5" aria-hidden="true" />}
-        >
-          {school.logo_url ? 'Substituir Logótipo' : 'Carregar Logótipo'}
-        </Button>
-        {school.logo_url && (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={handleRemoveLogo}
-            leftIcon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
-          >
-            Remover
-          </Button>
+        {school.primary_color && (
+          <div className="inline-flex items-center gap-2 rounded-lg border border-stone-200/90 bg-stone-50 px-2.5 py-1 text-xs text-stone-700">
+            <span
+              className="h-3.5 w-3.5 rounded-full border border-black/15 shrink-0"
+              style={{ backgroundColor: school.primary_color }}
+              aria-hidden="true"
+            />
+            <span>Cor institucional</span>
+          </div>
         )}
       </div>
+
+      <LogoUploaderStudio
+        title=""
+        currentLogoUrl={school.logo_url}
+        fallbackMonogram={initials}
+        fallbackColor={school.primary_color || '#0F766E'}
+        brandName={school.name}
+        allowSvg={false}
+        maxSizeMb={2}
+        busy={busy}
+        onUpload={handleUploadLogo}
+        onRemove={school.logo_url ? handleRemoveLogo : undefined}
+        onValidationError={(message) => onFeedback({ type: 'error', message })}
+      />
     </Card>
   );
 }

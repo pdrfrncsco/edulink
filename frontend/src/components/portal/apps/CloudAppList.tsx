@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { ExternalLink, Lock, WifiOff } from 'lucide-react';
-import { Card, StatusBadge } from '@/components/ui';
+import { Card, ServiceBrandMark, StatusBadge } from '@/components/ui';
 import type { CloudAppItem } from '../types';
 
 interface CloudAppListProps {
@@ -50,10 +50,16 @@ export default function CloudAppList({
               <div
                 key={app.name}
                 aria-disabled="true"
-                className="min-h-[56px] rounded-xl border border-stone-200 bg-stone-50 p-3.5 opacity-80 space-y-1.5"
+                className="min-h-[56px] rounded-xl border border-stone-200/90 bg-stone-50 p-3.5 opacity-80 space-y-1.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-stone-900 inline-flex items-center gap-1.5 min-w-0">
+                  <span className="text-xs font-bold text-stone-900 inline-flex items-center gap-2 min-w-0">
+                    <ServiceBrandMark
+                      name={app.name}
+                      logoUrl={app.logoUrl}
+                      serviceKey={app.serviceKey}
+                      size="xs"
+                    />
                     {isOffline ? (
                       <WifiOff className="h-3.5 w-3.5 text-amber-700 shrink-0" aria-hidden="true" />
                     ) : (
@@ -76,10 +82,16 @@ export default function CloudAppList({
               href={app.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="block min-h-[56px] rounded-xl border border-stone-200 bg-white p-3.5 transition hover:border-teal-500 hover:bg-teal-50/30 space-y-1.5"
+              className="block min-h-[56px] rounded-xl border border-stone-200/90 bg-white p-3.5 transition hover:border-teal-600 hover:bg-teal-50/30 space-y-1.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-stone-900 inline-flex items-center gap-1.5 min-w-0">
+                <span className="text-xs font-bold text-stone-900 inline-flex items-center gap-2 min-w-0">
+                  <ServiceBrandMark
+                    name={app.name}
+                    logoUrl={app.logoUrl}
+                    serviceKey={app.serviceKey}
+                    size="xs"
+                  />
                   <span className="break-words">{app.name}</span>
                   <ExternalLink className="h-3.5 w-3.5 text-stone-400 shrink-0" aria-hidden="true" />
                 </span>

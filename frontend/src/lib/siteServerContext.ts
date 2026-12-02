@@ -54,6 +54,27 @@ export async function getPublicSchoolData(domain: string): Promise<PublicSchoolD
   return null;
 }
 
+export async function getPublicShowcaseLogos(): Promise<Record<string, string | null>> {
+  try {
+    const res = await fetch(`${API_BASE}/benefits/public-showcase/`, { cache: 'no-store' });
+    if (!res.ok) return {};
+    const items = (await res.json()) as Array<{
+      service_key?: string | null;
+      logo_url?: string | null;
+    }>;
+    if (!Array.isArray(items)) return {};
+    const map: Record<string, string | null> = {};
+    for (const item of items) {
+      if (item.service_key && item.logo_url) {
+        map[item.service_key] = item.logo_url;
+      }
+    }
+    return map;
+  } catch {
+    return {};
+  }
+}
+
 export interface SiteNavigationContext {
   portalUrl: string;
   adminUrl: string;

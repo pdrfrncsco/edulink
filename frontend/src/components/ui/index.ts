@@ -30,3 +30,5 @@ export {
   type TextareaProps,
 } from './FormField';
 export { CopyButton, type CopyButtonProps } from './CopyButton';
+export { LogoUploaderStudio, type LogoUploaderStudioProps } from './LogoUploaderStudio';
+export { ServiceBrandMark, type ServiceBrandMarkProps, type DigitalServiceKey } from './ServiceBrandMark';

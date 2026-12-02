@@ -54,7 +54,7 @@ export default function AccountTab({
           </div>
           <div>
             <dt className="text-[10px] uppercase text-stone-500">BI / Processo</dt>
-            <dd className="font-mono font-semibold text-stone-900">{passport.biNumber}</dd>
+            <dd className="tabular-nums font-semibold text-stone-900">{passport.biNumber}</dd>
           </div>
           <div>
             <dt className="text-[10px] uppercase text-stone-500">Turma / Área</dt>

@@ -32,7 +32,7 @@ export default function HeroSimulator({
   return (
     <section
       id="simulador"
-      className="relative overflow-hidden border-b border-stone-200 bg-gradient-to-b from-white via-stone-50 to-teal-50/40"
+      className="relative overflow-hidden border-b border-stone-200/90 bg-stone-50"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
         <div className="lg:col-span-6 space-y-6">

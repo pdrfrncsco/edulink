@@ -9,10 +9,10 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const VARIANT_CLASSES: Record<NonNullable<CardProps['variant']>, string> = {
-  default: 'bg-white border border-stone-200 rounded-2xl shadow-sm',
-  muted: 'bg-stone-50 border border-stone-200 rounded-2xl',
+  default: 'bg-white border border-stone-200/90 rounded-2xl shadow-xs',
+  muted: 'bg-stone-50 border border-stone-200/90 rounded-2xl',
   interactive:
-    'bg-white border border-stone-200 rounded-2xl shadow-sm transition hover:border-teal-300 hover:shadow-md',
+    'bg-white border border-stone-200/90 rounded-2xl shadow-xs transition hover:border-teal-300 hover:shadow-sm',
 };
 
 const PADDING_CLASSES: Record<NonNullable<CardProps['padding']>, string> = {

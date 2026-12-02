@@ -123,8 +123,8 @@ export default function AGTInvoicesPanel({
       header: 'Base + IVA (14%)',
       render: (inv) => (
         <div>
-          <span className="font-mono font-semibold">{formatAOA(inv.total_aoa)}</span>{' '}
-          <span className="text-[11px] text-stone-500">(IVA {formatAOA(inv.iva_amount_aoa)})</span>
+          <span className="tabular-nums font-semibold text-stone-900">{formatAOA(inv.total_aoa)}</span>{' '}
+          <span className="text-[11px] text-stone-500 tabular-nums">(IVA {formatAOA(inv.iva_amount_aoa)})</span>
         </div>
       ),
     },

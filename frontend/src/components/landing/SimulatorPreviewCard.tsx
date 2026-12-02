@@ -97,7 +97,7 @@ export default function SimulatorPreviewCard({
               onClick={() => onChangeTutela('MED_K12')}
               className={cn(
                 'py-1.5 rounded-lg transition',
-                simTutela === 'MED_K12' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600'
+                simTutela === 'MED_K12' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600'
               )}
             >
               MED (K-12)
@@ -109,7 +109,7 @@ export default function SimulatorPreviewCard({
               className={cn(
                 'py-1.5 rounded-lg transition',
                 simTutela === 'MESCTI_HIGHER_ED'
-                  ? 'bg-white text-stone-900 shadow-sm'
+                  ? 'bg-white text-stone-900 shadow-xs'
                   : 'text-stone-600'
               )}
             >
@@ -131,7 +131,7 @@ export default function SimulatorPreviewCard({
           <div
             className="sm:col-span-7 rounded-2xl p-4 text-white flex flex-col justify-between space-y-3 shadow-md"
             style={{
-              background: `linear-gradient(135deg, ${simColor} 0%, #111827 130%)`,
+              background: `linear-gradient(145deg, rgba(17, 24, 39, 0.38) 0%, rgba(17, 24, 39, 0.86) 100%), ${simColor}`,
             }}
           >
             <div className="flex items-start justify-between gap-2 border-b border-white/15 pb-2.5">

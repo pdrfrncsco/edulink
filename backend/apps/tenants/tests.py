@@ -562,3 +562,28 @@ class Sprint2OnboardingPipelineDomainNullTests(TestCase):
         self.assertEqual(pub_data['enrollment_calendar'][0]['period'], '15/01 a 10/02')
         self.assertEqual(pub_data['academic_programs'][0]['level'], '10ª à 12ª Classe')
 
+    def test_school_effective_logo_url_resolves_when_logo_url_blank_and_propagates_to_auth_me(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        sec_client = APIClient()
+        sec_client.force_authenticate(user=self.secretary)
+        png_bytes = b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR' + b'\x00' * 16
+        up_res = sec_client.post(
+            f'/api/v1/tenants/{self.school.id}/logo/',
+            {'logo': SimpleUploadedFile('emblema.png', png_bytes, content_type='image/png')},
+            format='multipart',
+        )
+        self.assertEqual(up_res.status_code, 200)
+
+        School.objects.filter(id=self.school.id).update(logo_url='')
+        self.school.refresh_from_db()
+        expected_prefix = f'/api/v1/tenants/{self.school.id}/logo/'
+        self.assertIsNotNone(self.school.effective_logo_url)
+        self.assertTrue(self.school.effective_logo_url.startswith(expected_prefix))
+
+        me_res = sec_client.get('/api/v1/auth/me/')
+        self.assertEqual(me_res.status_code, 200)
+        self.assertEqual(me_res.json()['school_logo_url'], self.school.effective_logo_url)
+
+        self.assertEqual(sec_client.delete(f'/api/v1/tenants/{self.school.id}/logo/').status_code, 200)
+

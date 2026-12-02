@@ -1,4 +1,5 @@
 import React from 'react';
+import { ServiceBrandMark } from '@/components/ui';
 import { ButtonLink } from '@/components/ui/ButtonLink';
 import type { PublicSchoolData } from '@/lib/siteServerContext';
 
@@ -20,12 +21,28 @@ export default function SchoolSiteHero({
   portalUrl,
   privacyHref,
 }: SchoolSiteHeroProps) {
+  const displayHost = school.domain || school.effective_site_host;
   return (
-    <section className="bg-white border border-stone-200 rounded-3xl p-7 sm:p-12 shadow-sm space-y-6">
-      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-        <span className="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
-        {isHigherEd ? 'Ensino Superior Acreditado (MESCTI)' : 'Instituição Acreditada pelo MED'}
-        {school.domain ? ` • ${school.domain}` : ''}
+    <section className="bg-white border border-stone-200/90 rounded-3xl p-7 sm:p-12 shadow-xs space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+          <span className="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
+          <span>
+            {isHigherEd ? 'Ensino Superior Acreditado (MESCTI)' : 'Instituição Acreditada pelo MED'}
+          </span>
+          {displayHost && (
+            <span className="font-mono text-emerald-900">· {displayHost}</span>
+          )}
+        </div>
+        {school.logo_url && (
+          <ServiceBrandMark
+            name={school.name}
+            logoUrl={school.logo_url}
+            accentColor={brandColor}
+            size="md"
+            className="rounded-xl"
+          />
+        )}
       </div>
 
       <h2 className="text-2xl sm:text-4xl font-bold text-stone-900 tracking-tight max-w-3xl">

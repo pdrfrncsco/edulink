@@ -37,7 +37,7 @@ export default function PricingSection({ onOpenDemo }: PricingSectionProps) {
                 'rounded-3xl p-6 sm:p-7 flex flex-col justify-between space-y-6 border transition',
                 plan.featured
                   ? 'border-teal-600 bg-teal-50/40 shadow-lg ring-1 ring-teal-600/20'
-                  : 'border-stone-200 bg-white shadow-sm'
+                  : 'border-stone-200/90 bg-white shadow-xs'
               )}
             >
               <div className="space-y-4">

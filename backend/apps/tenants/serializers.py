@@ -124,6 +124,11 @@ class SchoolPublicSerializer(serializers.ModelSerializer):
             'is_active',
         ]
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data['logo_url'] = instance.effective_logo_url
+        return data
+
 
 def _normalize_site_items(
     value,
@@ -171,6 +176,11 @@ class SchoolSerializer(serializers.ModelSerializer):
     class Meta:
         model = School
         exclude = ['logo_file']
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data['logo_url'] = instance.effective_logo_url
+        return data
 
     def validate_public_notices(self, value):
         items = _normalize_site_items(

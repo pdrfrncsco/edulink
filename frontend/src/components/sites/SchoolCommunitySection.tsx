@@ -49,14 +49,14 @@ export default function SchoolCommunitySection({
               return (
                 <li
                   key={`pub-notice-${idx}`}
-                  className="bg-white border border-stone-200 rounded-2xl p-5 shadow-sm space-y-2"
+                  className="bg-white border border-stone-200/90 rounded-2xl p-5 shadow-xs space-y-2"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <StatusBadge tone={badgeMeta.tone}>{badgeMeta.label}</StatusBadge>
                     {notice.published_at && (
                       <time
                         dateTime={notice.published_at}
-                        className="text-[11px] font-mono text-stone-500"
+                        className="text-[11px] tabular-nums text-stone-500"
                       >
                         {notice.published_at}
                       </time>
@@ -90,11 +90,11 @@ export default function SchoolCommunitySection({
             {calendar.map((entry, idx) => (
               <li
                 key={`pub-cal-${idx}`}
-                className="bg-white border border-stone-200 rounded-2xl p-5 shadow-sm space-y-2"
+                className="bg-white border border-stone-200/90 rounded-2xl p-5 shadow-xs space-y-2"
               >
                 {entry.period && (
                   <span
-                    className="inline-block text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-stone-100 text-stone-800 border border-stone-200"
+                    className="inline-block text-[11px] tabular-nums font-semibold px-2.5 py-1 rounded-full bg-stone-100 text-stone-800 border border-stone-200"
                   >
                     {entry.period}
                   </span>
@@ -127,7 +127,7 @@ export default function SchoolCommunitySection({
             {programs.map((program, idx) => (
               <li
                 key={`pub-prog-${idx}`}
-                className="bg-white border border-stone-200 rounded-2xl p-5 shadow-sm space-y-2"
+                className="bg-white border border-stone-200/90 rounded-2xl p-5 shadow-xs space-y-2"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {program.level && (

@@ -1,8 +1,8 @@
 'use client';
 
 import React from 'react';
-import { KeyRound } from 'lucide-react';
-import { Button, DataTable, type DataTableColumn } from '@/components/ui';
+import { ImagePlus, KeyRound } from 'lucide-react';
+import { Button, DataTable, ServiceBrandMark, StatusBadge, type DataTableColumn } from '@/components/ui';
 import { formatAOA } from '@/lib/formatters';
 import type { BenefitOffer, BenefitPartner } from '../types';
 
@@ -13,9 +13,10 @@ interface BenefitsPartnersTableProps {
   busy: boolean;
   fetching?: boolean;
   onTriggerPosKeyAction: (partner: BenefitPartner) => void;
+  onOpenLogoStudio: (partner: BenefitPartner) => void;
 }
 
-/** Displays active Benefits Club partners, their offers, and POS API key rotation controls. */
+/** Displays active Benefits Club partners/digital services, their logos, offers, and admin controls. */
 export default function BenefitsPartnersTable({
   partners,
   offers,
@@ -23,13 +24,34 @@ export default function BenefitsPartnersTable({
   busy,
   fetching = false,
   onTriggerPosKeyAction,
+  onOpenLogoStudio,
 }: BenefitsPartnersTableProps) {
   const columns: DataTableColumn<BenefitPartner>[] = [
     {
       key: 'name',
-      header: 'Parceiro',
+      header: 'Parceiro / Serviço',
       isRowHeader: true,
-      render: (partner) => partner.name,
+      render: (partner) => {
+        const isDigital = partner.partner_kind === 'DIGITAL_SERVICE';
+        return (
+          <div className="flex items-center gap-3 min-w-[200px]">
+            <ServiceBrandMark
+              name={partner.name}
+              logoUrl={partner.logo_url}
+              serviceKey={partner.service_key}
+              size="sm"
+            />
+            <div className="min-w-0">
+              <p className="font-semibold text-stone-900 truncate">{partner.name}</p>
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                <StatusBadge tone={isDigital ? 'info' : 'neutral'}>
+                  {isDigital ? 'Serviço Digital' : 'Parceiro Comercial'}
+                </StatusBadge>
+              </div>
+            </div>
+          </div>
+        );
+      },
     },
     {
       key: 'discount',
@@ -56,19 +78,31 @@ export default function BenefitsPartnersTable({
     ...(isPlatformAdmin
       ? [
           {
-            key: 'pos',
-            header: 'Integração POS',
+            key: 'actions',
+            header: 'Gestão & POS',
             render: (partner: BenefitPartner) => (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                leftIcon={<KeyRound className="h-3.5 w-3.5" aria-hidden="true" />}
-                onClick={() => onTriggerPosKeyAction(partner)}
-              >
-                {partner.has_api_key ? 'Rodar API Key POS' : 'Gerar API Key POS'}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy}
+                  leftIcon={<ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />}
+                  onClick={() => onOpenLogoStudio(partner)}
+                >
+                  {partner.logo_url ? 'Logótipo' : 'Carregar Logótipo'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  leftIcon={<KeyRound className="h-3.5 w-3.5" aria-hidden="true" />}
+                  onClick={() => onTriggerPosKeyAction(partner)}
+                >
+                  {partner.has_api_key ? 'Rodar API Key POS' : 'Gerar API Key POS'}
+                </Button>
+              </div>
             ),
           },
         ]
@@ -80,10 +114,10 @@ export default function BenefitsPartnersTable({
       columns={columns}
       data={partners}
       getRowKey={(partner) => partner.id}
-      caption="Parceiros e ofertas do Clube de Benefícios"
+      caption="Parceiros comerciais e serviços digitais do Clube de Benefícios"
       loading={fetching}
-      emptyTitle="Nenhum parceiro configurado ainda"
-      emptyDescription="Os parceiros comerciais locais serão exibidos aqui assim que estiverem ativos."
+      emptyTitle="Nenhum parceiro configurado"
+      emptyDescription="Os parceiros locais e serviços digitais serão listados aqui assim que estiverem ativos."
     />
   );
 }

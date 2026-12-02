@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { API_BASE } from '@/lib/auth';
+import type { PublicShowcasePartner } from '@/components/admin/types';
 import CloudAppList from './apps/CloudAppList';
 import GlobalPerksList from './apps/GlobalPerksList';
 import InstitutionalEmailCard from './apps/InstitutionalEmailCard';
@@ -38,6 +40,30 @@ export default function CloudAppsTab({
   const isCanvaFreeK12 = !isHigherEd;
   const isDemoDomain = isPreviewDemoDomain(passport.schoolDomain);
   const domainSuffix = passport.schoolDomain.split('.').slice(-2).join('.');
+  const [showcaseLogos, setShowcaseLogos] = useState<Record<string, string | null>>({});
+
+  useEffect(() => {
+    if (isOffline) return;
+    let cancelled = false;
+    fetch(`${API_BASE}/benefits/public-showcase/`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((items: PublicShowcasePartner[]) => {
+        if (cancelled || !Array.isArray(items)) return;
+        const map: Record<string, string | null> = {};
+        for (const item of items) {
+          if (item.service_key && item.logo_url) {
+            map[item.service_key] = item.logo_url;
+          }
+        }
+        setShowcaseLogos(map);
+      })
+      .catch(() => {
+        // Offline / cache fallback silently preserves local SVG icons.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOffline]);
 
   const personaMeta = useMemo(
     () => getPersonaContextMeta(isTeacher, isHigherEd),
@@ -45,13 +71,13 @@ export default function CloudAppsTab({
   );
 
   const cloudApps = useMemo(
-    () => buildCloudApps(passport, isTeacher, isCanvaFreeK12),
-    [passport, isTeacher, isCanvaFreeK12]
+    () => buildCloudApps(passport, isTeacher, isCanvaFreeK12, showcaseLogos),
+    [passport, isTeacher, isCanvaFreeK12, showcaseLogos]
   );
 
   const globalPerks = useMemo(
-    () => buildGlobalPerks(isTeacher, passport.institutionType),
-    [isTeacher, passport.institutionType]
+    () => buildGlobalPerks(isTeacher, passport.institutionType, showcaseLogos),
+    [isTeacher, passport.institutionType, showcaseLogos]
   );
 
   return (

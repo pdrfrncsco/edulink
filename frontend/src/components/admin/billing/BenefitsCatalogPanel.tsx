@@ -1,7 +1,15 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { AlertBanner, Card, ConfirmModal, CopyButton, StatusBadge } from '@/components/ui';
+import {
+  AlertBanner,
+  Card,
+  ConfirmModal,
+  CopyButton,
+  LogoUploaderStudio,
+  Modal,
+  StatusBadge,
+} from '@/components/ui';
 import { apiJson, type BenefitOffer, type BenefitPartner, type FeedbackState } from '../types';
 import BenefitOfferForm from './BenefitOfferForm';
 import BenefitPartnerForm from './BenefitPartnerForm';
@@ -18,7 +26,7 @@ interface BenefitsCatalogPanelProps {
   onFeedback: (fb: FeedbackState | null) => void;
 }
 
-/** Angola Benefits Club catalog and Platform-Admin-restricted POS API key management. */
+/** Angola Benefits Club catalog and Platform-Admin-restricted logo & POS key management. */
 export default function BenefitsCatalogPanel({
   isPlatformAdmin,
   partners,
@@ -29,14 +37,19 @@ export default function BenefitsCatalogPanel({
   onReload,
   onFeedback,
 }: BenefitsCatalogPanelProps) {
+  const [partnerKind, setPartnerKind] = useState<'PARTNER' | 'DIGITAL_SERVICE'>('PARTNER');
+  const [serviceKey, setServiceKey] = useState('');
   const [partnerName, setPartnerName] = useState('');
   const [partnerCategory, setPartnerCategory] = useState<BenefitPartner['category']>('TELECOM');
   const [partnerDiscount, setPartnerDiscount] = useState('');
+  const [partnerLogoFile, setPartnerLogoFile] = useState<File | null>(null);
+
   const [generatedApiKey, setGeneratedApiKey] = useState<{
     partnerName: string;
     apiKey: string;
   } | null>(null);
   const [rotateTargetPartner, setRotateTargetPartner] = useState<BenefitPartner | null>(null);
+  const [logoModalPartner, setLogoModalPartner] = useState<BenefitPartner | null>(null);
 
   const [offerPartnerId, setOfferPartnerId] = useState('');
   const [offerTitle, setOfferTitle] = useState('');
@@ -59,21 +72,81 @@ export default function BenefitsCatalogPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: partnerName.trim(),
+          partner_kind: partnerKind,
+          service_key: partnerKind === 'DIGITAL_SERVICE' ? serviceKey : '',
           category: partnerCategory,
           discount_label: partnerDiscount.trim(),
           eligible_roles: ['STUDENT', 'TEACHER'],
         }),
       });
+
+      if (partnerLogoFile) {
+        const fd = new FormData();
+        fd.append('logo', partnerLogoFile);
+        await apiJson<BenefitPartner>(`/benefits/partners/${partner.id}/logo/`, {
+          method: 'POST',
+          body: fd,
+        });
+      }
+
       setPartnerName('');
       setPartnerDiscount('');
+      setServiceKey('');
+      setPartnerLogoFile(null);
       setOfferPartnerId(partner.id);
       onFeedback({
         type: 'success',
-        message: `Parceiro "${partner.name}" registado no Clube de Benefícios.`,
+        message: `${partnerKind === 'DIGITAL_SERVICE' ? 'Serviço digital' : 'Parceiro'} "${partner.name}" registado no catálogo EduLink.`,
       });
       await onReload();
-    } catch (err: any) {
-      onFeedback({ type: 'error', message: err.message });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Não foi possível concluir o registo.';
+      onFeedback({ type: 'error', message: msg });
+    } finally {
+      onSetBusy(false);
+    }
+  };
+
+  const handleUploadPartnerLogo = async (partner: BenefitPartner, file: File) => {
+    onSetBusy(true);
+    onFeedback(null);
+    try {
+      const fd = new FormData();
+      fd.append('logo', file);
+      const updated = await apiJson<BenefitPartner>(`/benefits/partners/${partner.id}/logo/`, {
+        method: 'POST',
+        body: fd,
+      });
+      setLogoModalPartner(updated);
+      onFeedback({
+        type: 'success',
+        message: `Logótipo de "${updated.name}" publicado para os painéis, site e Portal PWA.`,
+      });
+      await onReload();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Falha ao carregar logótipo.';
+      onFeedback({ type: 'error', message: msg });
+    } finally {
+      onSetBusy(false);
+    }
+  };
+
+  const handleRemovePartnerLogo = async (partner: BenefitPartner) => {
+    onSetBusy(true);
+    onFeedback(null);
+    try {
+      const updated = await apiJson<BenefitPartner>(`/benefits/partners/${partner.id}/logo/`, {
+        method: 'DELETE',
+      });
+      setLogoModalPartner(updated);
+      onFeedback({
+        type: 'success',
+        message: `Logótipo de "${updated.name}" removido.`,
+      });
+      await onReload();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Falha ao remover logótipo.';
+      onFeedback({ type: 'error', message: msg });
     } finally {
       onSetBusy(false);
     }
@@ -94,8 +167,9 @@ export default function BenefitsCatalogPanel({
         message: `Nova API Key POS gerada para ${partner.name}. Copie-a agora (não voltará a ser exibida).`,
       });
       await onReload();
-    } catch (err: any) {
-      onFeedback({ type: 'error', message: err.message });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Falha ao gerar API Key.';
+      onFeedback({ type: 'error', message: msg });
     } finally {
       onSetBusy(false);
     }
@@ -126,8 +200,9 @@ export default function BenefitsCatalogPanel({
         message: 'Oferta publicada no catálogo do Portal do Estudante.',
       });
       await onReload();
-    } catch (err: any) {
-      onFeedback({ type: 'error', message: err.message });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Falha ao publicar oferta.';
+      onFeedback({ type: 'error', message: msg });
     } finally {
       onSetBusy(false);
     }
@@ -137,13 +212,13 @@ export default function BenefitsCatalogPanel({
     <Card padding="md" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-stone-900">
-            Clube de Benefícios Angola (Parceiros &amp; Ofertas)
+          <h2 className="text-base font-semibold tracking-tight text-stone-900">
+            Clube de Benefícios Angola &amp; Serviços Digitais
           </h2>
           <p className="text-xs text-stone-600">
             {isPlatformAdmin
-              ? 'Gestão global de operadoras (Unitel/Africell), livrarias e bancos com validação via Passaporte Digital QR.'
-              : 'Catálogo nacional de vantagens ativas disponíveis aos estudantes e docentes da instituição no Portal PWA.'}
+              ? 'Gestão global de parceiros comerciais, serviços cloud académicos, logótipos e chaves POS.'
+              : 'Catálogo nacional de vantagens e serviços ativos para estudantes e docentes no Portal PWA.'}
           </p>
         </div>
         {!isPlatformAdmin && (
@@ -182,13 +257,20 @@ export default function BenefitsCatalogPanel({
       {isPlatformAdmin && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <BenefitPartnerForm
+            partnerKind={partnerKind}
+            serviceKey={serviceKey}
             partnerName={partnerName}
             partnerCategory={partnerCategory}
             partnerDiscount={partnerDiscount}
+            logoFile={partnerLogoFile}
             busy={busy}
+            onChangePartnerKind={setPartnerKind}
+            onChangeServiceKey={setServiceKey}
             onChangeName={setPartnerName}
             onChangeCategory={setPartnerCategory}
             onChangeDiscount={setPartnerDiscount}
+            onChangeLogoFile={setPartnerLogoFile}
+            onValidationError={(message) => onFeedback({ type: 'error', message })}
             onSubmit={handleCreatePartner}
           />
           <BenefitOfferForm
@@ -213,12 +295,40 @@ export default function BenefitsCatalogPanel({
         isPlatformAdmin={isPlatformAdmin}
         busy={busy}
         fetching={fetching}
+        onOpenLogoStudio={(partner) => setLogoModalPartner(partner)}
         onTriggerPosKeyAction={(partner) =>
           partner.has_api_key
             ? setRotateTargetPartner(partner)
             : executeRotatePartnerKey(partner)
         }
       />
+
+      <Modal
+        open={Boolean(logoModalPartner)}
+        onClose={() => !busy && setLogoModalPartner(null)}
+        title={logoModalPartner ? `Logótipo — ${logoModalPartner.name}` : 'Gerir Logótipo'}
+        description="Envie uma imagem PNG, SVG, WebP ou JPEG (até 2 MB) e confira o contraste em três contextos reais."
+        size="lg"
+      >
+        {logoModalPartner && (
+          <LogoUploaderStudio
+            allowSvg
+            title=""
+            currentLogoUrl={logoModalPartner.logo_url}
+            serviceKey={logoModalPartner.service_key}
+            brandName={logoModalPartner.name}
+            fallbackMonogram={logoModalPartner.name.slice(0, 2).toUpperCase()}
+            busy={busy}
+            onUpload={(file) => handleUploadPartnerLogo(logoModalPartner, file)}
+            onRemove={
+              logoModalPartner.logo_url
+                ? () => handleRemovePartnerLogo(logoModalPartner)
+                : undefined
+            }
+            onValidationError={(message) => onFeedback({ type: 'error', message })}
+          />
+        )}
+      </Modal>
 
       <ConfirmModal
         open={Boolean(rotateTargetPartner)}

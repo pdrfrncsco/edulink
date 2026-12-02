@@ -34,6 +34,9 @@ const config: Config = {
         }
       },
     },
+    boxShadow: {
+      xs: '0 1px 2px 0 rgb(28 25 23 / 0.05)',
+    },
   },
   plugins: [],
 };

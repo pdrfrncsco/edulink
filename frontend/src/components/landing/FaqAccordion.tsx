@@ -26,7 +26,7 @@ export default function FaqAccordion() {
 
       <div className="edulink-accordion space-y-3">
         {FAQ_ITEMS.map((item, idx) => (
-          <details key={item.q} open={idx === 0} className="shadow-sm">
+          <details key={item.q} open={idx === 0} className="shadow-xs">
             <summary className="px-5 py-4 min-h-[52px] text-sm font-bold text-stone-900 hover:bg-stone-50 transition">
               <span>{item.q}</span>
               <span

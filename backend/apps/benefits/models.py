@@ -1,6 +1,8 @@
 import hashlib
 import hmac
 import secrets
+import uuid
+from django.core.validators import FileExtensionValidator
 from django.db import models
 
 from apps.core.models import TimeStampedModel, UUIDModel
@@ -12,11 +14,20 @@ def default_eligible_roles() -> list:
     return ['STUDENT', 'TEACHER']
 
 
+def partner_logo_upload_path(instance, filename):
+    ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else 'png'
+    return f"partner_logos/{instance.id}/{uuid.uuid4().hex}.{ext}"
+
+
 class BenefitPartner(UUIDModel, TimeStampedModel):
     """
-    Parceiro comercial em Angola (operadoras, livrarias, bancos, software)
-    que oferece descontos ou pacotes educativos para titulares do Passaporte EduLink.
+    Parceiro comercial em Angola (operadoras, livrarias, bancos, software) ou serviço
+    digital académico associado ao ecossistema EduLink.
     """
+    class PartnerKind(models.TextChoices):
+        COMMERCIAL_PARTNER = 'PARTNER', 'Parceiro Comercial'
+        DIGITAL_SERVICE = 'DIGITAL_SERVICE', 'Serviço Digital Académico'
+
     class Category(models.TextChoices):
         TELECOM = 'TELECOM', 'Telecomunicações & Dados Móveis'
         BOOKSTORE = 'BOOKSTORE', 'Livrarias & Papelarias'
@@ -25,6 +36,19 @@ class BenefitPartner(UUIDModel, TimeStampedModel):
         TRANSPORT_CULTURE = 'TRANSPORT_CULTURE', 'Transportes & Cultura'
 
     name = models.CharField(max_length=255, unique=True, verbose_name='Nome do Parceiro')
+    partner_kind = models.CharField(
+        max_length=24,
+        choices=PartnerKind.choices,
+        default=PartnerKind.COMMERCIAL_PARTNER,
+        verbose_name='Tipo de Entidade',
+    )
+    service_key = models.SlugField(
+        max_length=40,
+        blank=True,
+        default='',
+        verbose_name='Chave de Serviço Digital',
+        help_text='Identificador opcional para serviços digitais (ex.: google_workspace, microsoft_365, canva_education, github_education).',
+    )
     category = models.CharField(
         max_length=30,
         choices=Category.choices,
@@ -43,7 +67,28 @@ class BenefitPartner(UUIDModel, TimeStampedModel):
         verbose_name='Hash SHA-256 da API Key do Parceiro',
     )
     website_url = models.URLField(blank=True, verbose_name='Site do Parceiro')
+    logo_url = models.CharField(
+        max_length=500,
+        blank=True,
+        null=True,
+        verbose_name='URL do Logótipo',
+    )
+    logo_file = models.FileField(
+        upload_to=partner_logo_upload_path,
+        validators=[FileExtensionValidator(allowed_extensions=['png', 'jpg', 'jpeg', 'webp', 'svg'])],
+        blank=True,
+        null=True,
+        verbose_name='Ficheiro do Logótipo',
+    )
     is_active = models.BooleanField(default=True, verbose_name='Parceiro Ativo')
+
+    @property
+    def effective_logo_url(self) -> str | None:
+        if self.logo_url:
+            return self.logo_url
+        if self.id and self.logo_file:
+            return f'/api/v1/benefits/partners/{self.id}/logo/'
+        return None
 
     class Meta:
         verbose_name = 'Parceiro do Clube de Benefícios'

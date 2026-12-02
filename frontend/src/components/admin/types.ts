@@ -24,6 +24,7 @@ export type {
   BenefitPartner,
   CommercialPlan,
   KwanzaPayment,
+  PublicShowcasePartner,
   SchoolSubscription,
 } from './contracts/billing';
 export type { AdminUserProfile } from './contracts/ops';

@@ -30,7 +30,7 @@ export default function LandingNavbar() {
     <header className="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-stone-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         <a href="#" className="flex items-center gap-2.5 min-h-[44px]">
-          <div className="w-9 h-9 rounded-xl bg-teal-700 text-white font-bold text-lg flex items-center justify-center shadow-sm">
+          <div className="w-9 h-9 rounded-xl bg-teal-700 text-white font-bold text-lg flex items-center justify-center shadow-xs">
             E
           </div>
           <div>
@@ -63,7 +63,7 @@ export default function LandingNavbar() {
           </a>
           <a
             href={ADMIN_URL}
-            className="inline-flex items-center min-h-[40px] px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 transition shadow-sm"
+            className="inline-flex items-center min-h-[40px] px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 transition shadow-xs"
           >
             Entrar na Secretaria
           </a>

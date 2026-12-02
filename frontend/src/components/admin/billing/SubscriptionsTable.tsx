@@ -35,7 +35,7 @@ export default function SubscriptionsTable({
         const isOneTime = sub.billing_type === 'ONE_TIME' || sub.plan_code === 'SETUP_DIGITAL';
         return (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-mono font-semibold">{formatAOA(sub.annual_price_aoa)}</span>
+            <span className="tabular-nums font-semibold text-stone-900">{formatAOA(sub.annual_price_aoa)}</span>
             <StatusBadge tone="neutral">{isOneTime ? 'Taxa Única' : 'Anual'}</StatusBadge>
           </div>
         );

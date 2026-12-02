@@ -18,6 +18,7 @@ import LandingNavbar from './LandingNavbar';
 import PersonaTabs from './PersonaTabs';
 import PricingSection from './PricingSection';
 import RoiCalculator from './RoiCalculator';
+import ShowcaseLogoStrip from './ShowcaseLogoStrip';
 
 /** Commercial landing page composed from modular accessible sections. */
 export default function EduLinkLanding() {
@@ -70,6 +71,8 @@ export default function EduLinkLanding() {
           </div>
         </section>
 
+        <ShowcaseLogoStrip />
+
         <PersonaTabs />
 
         {/* 4-Step Turnkey Process */}
@@ -99,7 +102,7 @@ export default function EduLinkLanding() {
                       <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-teal-100 text-teal-900">
                         {item.step}
                       </span>
-                      <span className="text-xs font-mono font-bold text-stone-500">0{idx + 1}</span>
+                      <span className="text-xs tabular-nums font-semibold text-teal-700">0{idx + 1}</span>
                     </div>
                     <h3 className="text-base font-bold text-stone-900">{item.title}</h3>
                     <p className="text-xs text-stone-600 leading-relaxed">{item.desc}</p>
@@ -118,17 +121,17 @@ export default function EduLinkLanding() {
 
         {/* Final Call To Action */}
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-          <div className="rounded-3xl bg-gradient-to-br from-teal-800 to-stone-900 text-white p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-xl">
+          <div className="rounded-3xl bg-stone-900 border border-stone-800 text-white p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-xs">
             <div className="space-y-2 max-w-2xl">
-              <span className="text-xs font-bold uppercase tracking-wider text-teal-300">
-                Arranque 2026/2027
+              <span className="text-xs font-semibold uppercase tracking-wider text-teal-300">
+                Ano Lectivo 2026/2027
               </span>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                Prepare o domínio .edu.ao antes das próximas matrículas
+                Prepare o domínio <span className="font-mono">.edu.ao</span> antes das próximas matrículas
               </h2>
-              <p className="text-sm text-teal-100/90">
-                Registe a secretaria para experimentar o gerador de site ou marque uma apresentação
-                na sua escola, em Luanda ou por videochamada.
+              <p className="text-sm text-stone-300 leading-relaxed">
+                Registe a secretaria para configurar o site institucional ou marque uma apresentação
+                presencial em Luanda e por videochamada.
               </p>
             </div>
             <div className="flex flex-wrap gap-3 shrink-0">
@@ -136,7 +139,7 @@ export default function EduLinkLanding() {
                 type="button"
                 size="lg"
                 onClick={() => openDemoWithContext()}
-                className="bg-white text-stone-950 hover:bg-stone-100 font-bold"
+                className="bg-teal-700 text-white hover:bg-teal-800 font-semibold min-h-[44px]"
               >
                 Marcar demonstração
               </Button>
@@ -144,7 +147,7 @@ export default function EduLinkLanding() {
                 href={ADMIN_URL}
                 variant="outline"
                 size="lg"
-                className="border-white/30 bg-white/10 text-white font-bold hover:bg-white/20 px-6"
+                className="border-stone-700 bg-stone-800 text-white font-semibold hover:bg-stone-700 px-6 min-h-[44px]"
               >
                 Registar secretaria
               </ButtonLink>

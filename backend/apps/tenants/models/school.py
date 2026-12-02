@@ -207,6 +207,14 @@ class School(UUIDModel, TimeStampedModel):
         return self.institution_type == self.InstitutionType.MED_K12
 
     @property
+    def effective_logo_url(self) -> str | None:
+        if self.logo_url:
+            return self.logo_url
+        if self.id and self.logo_file:
+            return f'/api/v1/tenants/{self.id}/logo/'
+        return None
+
+    @property
     def effective_site_host(self) -> str:
         root_domain = getattr(settings, 'EDULINK_ROOT_DOMAIN', 'edulink.ao')
         if self.domain:

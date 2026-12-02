@@ -63,7 +63,8 @@ export function getPersonaContextMeta(isTeacher: boolean, isHigherEd: boolean): 
 export function buildCloudApps(
   passport: PassportData | null,
   isTeacher: boolean,
-  isCanvaFreeK12: boolean
+  isCanvaFreeK12: boolean,
+  showcaseLogos: Record<string, string | null> = {}
 ): CloudAppItem[] {
   if (!passport) return [];
   const email = encodeURIComponent(passport.institutionalEmail);
@@ -76,6 +77,8 @@ export function buildCloudApps(
       href: `https://mail.google.com/a/${passport.schoolDomain}`,
       badge: 'E-mail Oficial',
       available: true,
+      serviceKey: 'google_workspace',
+      logoUrl: showcaseLogos.google_workspace ?? passport.schoolLogoUrl ?? null,
     },
     {
       name: isTeacher ? 'Google Classroom (Docente)' : 'Google Classroom & Drive',
@@ -89,6 +92,8 @@ export function buildCloudApps(
       href: `https://classroom.google.com/u/0/?authuser=${email}`,
       badge: 'Google Workspace',
       available: true,
+      serviceKey: 'google_workspace',
+      logoUrl: showcaseLogos.google_workspace ?? null,
     },
     {
       name: isTeacher ? 'Microsoft 365 (Faculty)' : 'Microsoft 365 & Teams',
@@ -98,6 +103,8 @@ export function buildCloudApps(
       href: `https://www.office.com/?login_hint=${email}`,
       badge: isTeacher ? 'Office A1 Faculty' : 'Office 365 A1',
       available: true,
+      serviceKey: 'microsoft_365',
+      logoUrl: showcaseLogos.microsoft_365 ?? null,
     },
     {
       name: isCanvaFreeK12 ? 'Canva para Educação' : 'Canva para Universidades',
@@ -109,6 +116,8 @@ export function buildCloudApps(
       href: 'https://www.canva.com/education/',
       badge: isCanvaFreeK12 ? 'Gratuito (MED)' : 'Plano Pago IES',
       available: isCanvaFreeK12,
+      serviceKey: 'canva_education',
+      logoUrl: showcaseLogos.canva_education ?? null,
     },
   ];
 }
@@ -116,7 +125,8 @@ export function buildCloudApps(
 /** Builds global academic perks tailored to Student vs. Teacher and MED vs. MESCTI. */
 export function buildGlobalPerks(
   isTeacher: boolean,
-  institutionType: PassportData['institutionType'] = 'MED_K12'
+  institutionType: PassportData['institutionType'] = 'MED_K12',
+  showcaseLogos: Record<string, string | null> = {}
 ): GlobalPerkItem[] {
   const isHigherEd = institutionType === 'MESCTI_HIGHER_ED';
 
@@ -129,6 +139,8 @@ export function buildGlobalPerks(
           : 'Recursos gratuitos para ensinar programação no ensino geral e técnico.',
         href: 'https://education.github.com/teachers',
         badge: 'Gratuito',
+        serviceKey: 'github_education',
+        logoUrl: showcaseLogos.github_education ?? null,
       },
       {
         name: 'Figma for Education',
@@ -152,6 +164,8 @@ export function buildGlobalPerks(
         desc: 'Créditos na nuvem, Copilot e ferramentas profissionais gratuitas para universitários.',
         href: 'https://education.github.com/pack',
         badge: 'GitHub Campus',
+        serviceKey: 'github_education',
+        logoUrl: showcaseLogos.github_education ?? null,
       },
       {
         name: 'Spotify & Google AI Estudante',
@@ -174,6 +188,8 @@ export function buildGlobalPerks(
       desc: 'Ferramentas gratuitas de programação para estudantes do ensino secundário e técnico (≥ 13 anos).',
       href: 'https://education.github.com/pack',
       badge: 'Ensino Técnico',
+      serviceKey: 'github_education',
+      logoUrl: showcaseLogos.github_education ?? null,
     },
     {
       name: 'Figma for Education',

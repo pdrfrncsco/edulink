@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { ExternalLink } from 'lucide-react';
-import { ButtonLink, Card, StatusBadge } from '@/components/ui';
+import { ButtonLink, Card, ServiceBrandMark, StatusBadge } from '@/components/ui';
 import type { GlobalPerkItem } from '../types';
 
 interface GlobalPerksListProps {
@@ -45,11 +45,19 @@ export default function GlobalPerksList({
         {perks.map((perk) => (
           <li
             key={perk.name}
-            className="rounded-xl border border-stone-200 p-3.5 flex flex-col gap-2.5"
+            className="rounded-xl border border-stone-200/90 p-3.5 flex flex-col gap-2.5"
           >
             <div className="space-y-1 min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-bold text-stone-900 break-words">{perk.name}</p>
+                <div className="flex items-center gap-2 min-w-0">
+                  <ServiceBrandMark
+                    name={perk.name}
+                    logoUrl={perk.logoUrl}
+                    serviceKey={perk.serviceKey}
+                    size="xs"
+                  />
+                  <p className="text-xs font-bold text-stone-900 break-words">{perk.name}</p>
+                </div>
                 {perk.badge && <StatusBadge tone="neutral">{perk.badge}</StatusBadge>}
               </div>
               <p className="text-[11px] text-stone-600 leading-relaxed">{perk.desc}</p>

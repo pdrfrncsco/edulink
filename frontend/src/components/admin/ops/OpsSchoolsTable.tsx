@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
-import { Button, ButtonLink, Card, ConfirmModal, DataTable, StatusBadge, type DataTableColumn } from '@/components/ui';
+import { Button, ButtonLink, Card, ConfirmModal, DataTable, ServiceBrandMark, StatusBadge, type DataTableColumn } from '@/components/ui';
 import { buildSchoolSiteHref, getDisplayRootDomain } from '@/lib/siteUrls';
 import type { School } from '../types';
 
@@ -42,11 +42,19 @@ export default function OpsSchoolsTable({
           school.domain ||
           (school.preview_slug ? `${school.preview_slug}.${rootDomain}` : '');
         return (
-          <div className={selectedSchoolId === school.id ? 'text-teal-900' : undefined}>
-            <span className="font-semibold block">{school.name}</span>
-            <span className="text-[11px] font-mono font-normal text-stone-500">
-              {host || 'Sem domínio'}
-            </span>
+          <div className={selectedSchoolId === school.id ? 'flex items-center gap-2.5 text-teal-900' : 'flex items-center gap-2.5'}>
+            <ServiceBrandMark
+              name={school.name}
+              logoUrl={school.logo_url}
+              accentColor={school.primary_color || '#0F766E'}
+              size="sm"
+            />
+            <div className="min-w-0">
+              <span className="font-semibold block truncate">{school.name}</span>
+              <span className="text-[11px] font-mono font-normal text-stone-500 block truncate">
+                {host || 'Sem domínio'}
+              </span>
+            </div>
           </div>
         );
       },

@@ -30,6 +30,9 @@ export interface PassportData {
 export interface CatalogOffer {
   id: string;
   partner_name: string;
+  partner_kind?: 'PARTNER' | 'DIGITAL_SERVICE' | string;
+  partner_service_key?: string | null;
+  partner_logo_url?: string | null;
   partner_category: string;
   discount_label: string;
   partner_discount?: string;
@@ -43,6 +46,7 @@ export interface RedemptionItem {
   offer: string;
   offer_title: string;
   partner_name: string;
+  partner_logo_url?: string | null;
   verification_method: 'QR_JWT' | 'PARTNER_API' | 'PORTAL_ONLINE';
   voucher_code: string;
   status: 'VALIDATED' | 'USED' | 'CANCELLED' | string;
@@ -72,6 +76,8 @@ export interface CloudAppItem {
   href: string;
   badge: string;
   available: boolean;
+  serviceKey?: string | null;
+  logoUrl?: string | null;
 }
 
 export interface GlobalPerkItem {
@@ -79,6 +85,8 @@ export interface GlobalPerkItem {
   desc: string;
   href: string;
   badge?: string;
+  serviceKey?: string | null;
+  logoUrl?: string | null;
 }
 
 export class AuthSessionError extends Error {

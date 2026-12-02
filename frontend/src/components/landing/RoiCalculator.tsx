@@ -43,7 +43,7 @@ export default function RoiCalculator({ onOpenDemo }: RoiCalculatorProps) {
 
   return (
     <section id="calculadora" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-      <div className="rounded-3xl border border-stone-200 bg-white p-6 sm:p-10 shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <div className="rounded-3xl border border-stone-200/90 bg-white p-6 sm:p-10 shadow-xs grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         <div className="lg:col-span-6 space-y-6">
           <div className="space-y-2">
             <span className="text-xs font-bold uppercase tracking-wider text-teal-700">
@@ -62,7 +62,7 @@ export default function RoiCalculator({ onOpenDemo }: RoiCalculatorProps) {
             <div>
               <div className="flex justify-between text-xs font-bold text-stone-800 mb-1.5">
                 <label htmlFor="calc-students">Número de Estudantes Ativos</label>
-                <span className="font-mono text-teal-800">
+                <span className="tabular-nums font-semibold text-teal-800">
                   {calcStudents.toLocaleString('pt-AO')} alunos
                 </span>
               </div>
@@ -90,7 +90,7 @@ export default function RoiCalculator({ onOpenDemo }: RoiCalculatorProps) {
                 <label htmlFor="calc-card-fee">
                   Taxa anual de Cartão Digital / Matrícula (opcional)
                 </label>
-                <span className="font-mono text-teal-800">{formatKz(cardFeeAoa)} / aluno</span>
+                <span className="tabular-nums font-semibold text-teal-800">{formatKz(cardFeeAoa)} / aluno</span>
               </div>
               <input
                 id="calc-card-fee"
@@ -184,7 +184,7 @@ export default function RoiCalculator({ onOpenDemo }: RoiCalculatorProps) {
             <div className="rounded-2xl bg-teal-950/80 border border-teal-700/60 p-4 space-y-1.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-teal-200">Arrecadação anual do Cartão Digital:</span>
-                <span className="font-mono font-bold text-white">
+                <span className="tabular-nums font-bold text-white">
                   {formatKz(roiMetrics.totalCardRevenue)}
                 </span>
               </div>
@@ -196,7 +196,7 @@ export default function RoiCalculator({ onOpenDemo }: RoiCalculatorProps) {
                 </span>
                 <span
                   className={cn(
-                    'font-mono font-bold',
+                    'tabular-nums font-bold',
                     roiMetrics.netSurplus >= 0 ? 'text-emerald-300' : 'text-amber-300'
                   )}
                 >
@@ -211,7 +211,7 @@ export default function RoiCalculator({ onOpenDemo }: RoiCalculatorProps) {
               size="lg"
               fullWidth
               onClick={() => onOpenDemo()}
-              className="bg-teal-500 text-stone-950 hover:bg-teal-400 font-bold"
+              className="bg-white text-stone-900 hover:bg-stone-100 font-semibold min-h-[44px]"
             >
               Pedir Proposta Personalizada para {calcStudents.toLocaleString('pt-AO')} Alunos
             </Button>

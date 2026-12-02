@@ -16,10 +16,10 @@ export default function SchoolAccreditationSection({
   return (
     <section
       id="acreditacao"
-      className="bg-stone-100 border border-stone-300/80 rounded-2xl p-6 sm:p-8 space-y-4"
+      className="bg-white border border-stone-200/90 rounded-2xl p-6 sm:p-8 shadow-xs space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-stone-800">
+        <h3 className="text-sm font-semibold uppercase tracking-wider text-stone-800">
           Acreditação Oficial e Proteção de Dados (Angola)
         </h3>
         <a href={privacyHref} className="text-xs font-semibold text-teal-800 hover:underline">
@@ -35,7 +35,7 @@ export default function SchoolAccreditationSection({
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-        <div className="bg-white p-4 rounded-xl border border-stone-200">
+        <div className="bg-stone-50 p-4 rounded-xl border border-stone-200/90">
           <span className="block text-[11px] font-semibold uppercase text-stone-500">
             {isHigherEd ? 'Reconhecimento MESCTI' : 'Alvará / Despacho MED'}
           </span>
@@ -44,7 +44,7 @@ export default function SchoolAccreditationSection({
           </span>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-stone-200">
+        <div className="bg-stone-50 p-4 rounded-xl border border-stone-200/90">
           <span className="block text-[11px] font-semibold uppercase text-stone-500">
             Conformidade APD (Lei n.º 22/11)
           </span>
@@ -55,7 +55,7 @@ export default function SchoolAccreditationSection({
           </span>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-stone-200">
+        <div className="bg-stone-50 p-4 rounded-xl border border-stone-200/90">
           <span className="block text-[11px] font-semibold uppercase text-stone-500">
             Localização e Secretaria
           </span>

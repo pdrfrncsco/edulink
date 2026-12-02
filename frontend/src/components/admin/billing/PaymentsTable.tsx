@@ -61,7 +61,7 @@ export default function PaymentsTable({
     {
       key: 'amount',
       header: 'Montante',
-      cellClassName: 'font-mono',
+      cellClassName: 'tabular-nums font-semibold text-stone-900',
       render: (pay) => formatAOA(pay.amount_aoa),
     },
     {

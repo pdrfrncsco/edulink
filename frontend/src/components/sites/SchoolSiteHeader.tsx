@@ -1,4 +1,5 @@
 import React from 'react';
+import { ServiceBrandMark } from '@/components/ui';
 import { ButtonLink } from '@/components/ui/ButtonLink';
 import type { PublicSchoolData } from '@/lib/siteServerContext';
 
@@ -21,23 +22,16 @@ export default function SchoolSiteHeader({
   adminUrl,
 }: SchoolSiteHeaderProps) {
   return (
-    <header className="bg-white border-b border-stone-200 sticky top-0 z-30 shadow-sm">
+    <header className="bg-white border-b border-stone-200/90 sticky top-0 z-30 shadow-xs">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          {school.logo_url ? (
-            <img
-              src={school.logo_url}
-              alt={`Logótipo de ${school.name}`}
-              className="w-12 h-12 rounded-2xl border border-stone-200 bg-white object-contain p-1 shrink-0 shadow-sm"
-            />
-          ) : (
-            <div
-              className="w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xl shadow shrink-0"
-              style={{ backgroundColor: brandColor, color: brandForeground }}
-            >
-              {school.name.slice(0, 2).toUpperCase()}
-            </div>
-          )}
+          <ServiceBrandMark
+            name={school.name}
+            logoUrl={school.logo_url}
+            accentColor={brandColor}
+            size="lg"
+            className="rounded-2xl shadow-xs"
+          />
           <div className="min-w-0">
             <h1 className="font-bold text-base sm:text-xl text-stone-900 leading-tight truncate">
               {school.name}

@@ -9,6 +9,7 @@ import {
   FormField,
   Input,
   Select,
+  ServiceBrandMark,
   StatusBadge,
 } from '@/components/ui';
 import { authFetch } from '@/lib/auth';
@@ -160,13 +161,21 @@ export default function BenefitsTab({
           className="rounded-xl border border-teal-300 bg-teal-50/50 p-4 space-y-3"
         >
           <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="text-xs font-bold text-stone-900">
-                {checkoutOffer.partner_name} — {checkoutOffer.title}
-              </p>
-              <p className="text-xs font-mono text-teal-800 font-semibold">
-                Total: {formatAOA(checkoutOffer.price_aoa)}
-              </p>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <ServiceBrandMark
+                name={checkoutOffer.partner_name}
+                logoUrl={checkoutOffer.partner_logo_url}
+                serviceKey={checkoutOffer.partner_service_key}
+                size="sm"
+              />
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-stone-900 truncate">
+                  {checkoutOffer.partner_name} — {checkoutOffer.title}
+                </p>
+                <p className="text-xs tabular-nums text-teal-800 font-semibold">
+                  Total: {formatAOA(checkoutOffer.price_aoa)}
+                </p>
+              </div>
             </div>
             <Button
               type="button"
@@ -240,13 +249,21 @@ export default function BenefitsTab({
             return (
               <li
                 key={offer.id}
-                className="rounded-xl border border-stone-200 p-3 flex items-center justify-between gap-2"
+                className="rounded-xl border border-stone-200/90 bg-white p-3 flex items-center justify-between gap-3"
               >
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-stone-900 truncate">{offer.partner_name}</p>
-                  <p className="text-[11px] text-stone-600 truncate">
-                    {offer.title} · {offer.discount_label || offer.partner_discount}
-                  </p>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <ServiceBrandMark
+                    name={offer.partner_name}
+                    logoUrl={offer.partner_logo_url}
+                    serviceKey={offer.partner_service_key}
+                    size="md"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-stone-900 truncate">{offer.partner_name}</p>
+                    <p className="text-[11px] text-stone-600 truncate">
+                      {offer.title} · {offer.discount_label || offer.partner_discount}
+                    </p>
+                  </div>
                 </div>
                 {blockedOnlinePay ? (
                   <StatusBadge tone="neutral">Disponível no balcão QR</StatusBadge>
@@ -259,7 +276,7 @@ export default function BenefitsTab({
                     onClick={() =>
                       isPaid ? setCheckoutOffer(offer) : handleRedeemFreeOffer(offer)
                     }
-                    className="shrink-0"
+                    className="shrink-0 min-h-[44px]"
                   >
                     {isPaid ? formatAOA(offer.price_aoa) : 'Resgatar'}
                   </Button>

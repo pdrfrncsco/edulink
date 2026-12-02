@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { RefreshCw, Receipt, Ticket } from 'lucide-react';
-import { Button, CopyButton, EmptyState, StatusBadge } from '@/components/ui';
+import { Button, CopyButton, EmptyState, ServiceBrandMark, StatusBadge } from '@/components/ui';
 import { formatAOA, formatDateAO, formatDateTimeAO } from '@/lib/formatters';
 import type { RedemptionItem, StudentPaymentItem } from './types';
 
@@ -89,12 +89,19 @@ export default function BenefitsWalletPanel({
               return (
                 <li
                   key={v.id}
-                  className="rounded-xl bg-stone-50 border border-stone-200 p-3 space-y-2"
+                  className="rounded-xl bg-stone-50 border border-stone-200/90 p-3 space-y-2"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-stone-900 truncate">{v.partner_name}</p>
-                      <p className="text-[11px] text-stone-600 truncate">{v.offer_title}</p>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <ServiceBrandMark
+                        name={v.partner_name}
+                        logoUrl={v.partner_logo_url}
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-stone-900 truncate">{v.partner_name}</p>
+                        <p className="text-[11px] text-stone-600 truncate">{v.offer_title}</p>
+                      </div>
                     </div>
                     {isCancelled ? (
                       <StatusBadge tone="error">Cancelado</StatusBadge>
@@ -160,7 +167,7 @@ export default function BenefitsWalletPanel({
                         {pay.description}
                       </p>
                       <p className="text-[11px] text-stone-500">
-                        {pay.method_label} · <span className="font-mono font-semibold text-stone-800">{formatAOA(pay.amount_aoa)}</span>
+                        {pay.method_label} · <span className="tabular-nums font-semibold text-stone-800">{formatAOA(pay.amount_aoa)}</span>
                       </p>
                     </div>
                     <StatusBadge tone={tone}>

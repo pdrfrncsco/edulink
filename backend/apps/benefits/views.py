@@ -1,29 +1,33 @@
 import secrets
 from decimal import Decimal
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.permissions import IsPlatformAdmin, get_user_profile, is_platform_admin
+from apps.core.uploads import build_public_logo_response, validate_logo_upload
 from apps.directory.models import AcademicUser, Enrollment
 from apps.passport.services.jwt_signer import verify_passport_token
 from .models import BenefitOffer, BenefitPartner, BenefitRedemption
 from .serializers import (
     BenefitOfferSerializer,
+    BenefitPartnerPublicSerializer,
     BenefitPartnerSerializer,
     BenefitRedemptionSerializer,
 )
 
 
 class BenefitPartnerViewSet(viewsets.ModelViewSet):
-    """Parceiros globais do Clube de Benefícios (leitura autenticada; gestão exclusiva Admin da Plataforma)."""
+    """Parceiros globais do Clube de Benefícios e Serviços Digitais (gestão exclusiva Admin da Plataforma)."""
     queryset = BenefitPartner.objects.all()
     serializer_class = BenefitPartnerSerializer
-    filterset_fields = ['category', 'is_active']
+    filterset_fields = ['category', 'partner_kind', 'is_active']
 
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):
@@ -49,6 +53,62 @@ class BenefitOfferViewSet(viewsets.ModelViewSet):
         if self.action in ('list', 'retrieve'):
             return [IsAuthenticated()]
         return [IsPlatformAdmin()]
+
+
+class PublicBenefitsShowcaseAPIView(generics.ListAPIView):
+    """Lista pública (sem dados privados) de parceiros e serviços digitais ativos e seus logótipos."""
+
+    permission_classes = [AllowAny]
+    throttle_scope = 'anon'
+    serializer_class = BenefitPartnerPublicSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        return BenefitPartner.objects.filter(is_active=True).order_by('-partner_kind', 'name')
+
+
+class BenefitPartnerLogoView(APIView):
+    """
+    Upload direto (PNG, SVG, JPG, WebP) e entrega pública segura de logótipos de
+    parceiros e serviços digitais académicos.
+    """
+
+    parser_classes = [MultiPartParser, FormParser]
+
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [AllowAny()]
+        return [IsPlatformAdmin()]
+
+    def get(self, request, partner_id):
+        partner = get_object_or_404(BenefitPartner, id=partner_id)
+        if not partner.logo_file or not partner.logo_file.storage.exists(partner.logo_file.name):
+            return Response({'detail': 'Logótipo do parceiro não encontrado.'}, status=status.HTTP_404_NOT_FOUND)
+        return build_public_logo_response(partner.logo_file)
+
+    def post(self, request, partner_id):
+        partner = get_object_or_404(BenefitPartner, id=partner_id)
+        uploaded = request.FILES.get('logo') or request.FILES.get('file')
+        ok, error_msg = validate_logo_upload(uploaded, allow_svg=True)
+        if not ok:
+            return Response({'detail': error_msg}, status=status.HTTP_400_BAD_REQUEST)
+
+        if partner.logo_file:
+            partner.logo_file.delete(save=False)
+
+        partner.logo_file = uploaded
+        partner.logo_url = f'/api/v1/benefits/partners/{partner.id}/logo/?v={int(timezone.now().timestamp())}'
+        partner.save(update_fields=['logo_file', 'logo_url', 'updated_at'])
+        return Response(BenefitPartnerSerializer(partner).data, status=status.HTTP_200_OK)
+
+    def delete(self, request, partner_id):
+        partner = get_object_or_404(BenefitPartner, id=partner_id)
+        if partner.logo_file:
+            partner.logo_file.delete(save=False)
+            partner.logo_file = None
+        partner.logo_url = None
+        partner.save(update_fields=['logo_file', 'logo_url', 'updated_at'])
+        return Response(BenefitPartnerSerializer(partner).data, status=status.HTTP_200_OK)
 
 
 class BenefitCatalogAPIView(generics.ListAPIView):

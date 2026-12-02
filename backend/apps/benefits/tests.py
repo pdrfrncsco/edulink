@@ -294,3 +294,100 @@ class BenefitsClubTests(TestCase):
         )
         self.assertEqual(pos_res.status_code, 201)
         self.assertEqual(pos_res.json()['verification_method'], BenefitRedemption.VerificationMethod.PARTNER_API)
+
+    def test_partner_and_digital_service_logo_upload_validation_and_public_showcase(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        admin_user = get_user_model().objects.create_user(username='ops_benefits_admin', password='Password123!')
+        UserProfile.objects.create(user=admin_user, role=UserProfile.Role.PLATFORM_ADMIN)
+
+        admin_client = APIClient()
+        admin_client.force_authenticate(user=admin_user)
+
+        create_service_res = admin_client.post(
+            '/api/v1/benefits/partners/',
+            {
+                'name': 'Google Workspace for Education',
+                'partner_kind': BenefitPartner.PartnerKind.DIGITAL_SERVICE,
+                'service_key': 'google_workspace',
+                'category': BenefitPartner.Category.SOFTWARE,
+                'discount_label': 'Licenciamento Institucional Gratuito',
+                'eligible_roles': ['STUDENT', 'TEACHER'],
+                'website_url': 'https://edu.google.com',
+            },
+            format='json',
+        )
+        self.assertEqual(create_service_res.status_code, 201)
+        service_id = create_service_res.json()['id']
+
+        student_client = APIClient()
+        student_client.force_authenticate(user=self.student_login)
+        png_bytes = b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR' + b'\x00' * 16
+        forbidden_upload = student_client.post(
+            f'/api/v1/benefits/partners/{service_id}/logo/',
+            {'logo': SimpleUploadedFile('forbidden.png', png_bytes, content_type='image/png')},
+            format='multipart',
+        )
+        self.assertEqual(forbidden_upload.status_code, 403)
+
+        xss_svg = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+        bad_svg_res = admin_client.post(
+            f'/api/v1/benefits/partners/{service_id}/logo/',
+            {'logo': SimpleUploadedFile('xss.svg', xss_svg, content_type='image/svg+xml')},
+            format='multipart',
+        )
+        self.assertEqual(bad_svg_res.status_code, 400)
+
+        clean_svg = (
+            b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
+            b'<rect width="24" height="24" rx="6" fill="#0F766E"/></svg>'
+        )
+        svg_res = admin_client.post(
+            f'/api/v1/benefits/partners/{service_id}/logo/',
+            {'logo': SimpleUploadedFile('workspace.svg', clean_svg, content_type='image/svg+xml')},
+            format='multipart',
+        )
+        self.assertEqual(svg_res.status_code, 200)
+        self.assertIn(f'/api/v1/benefits/partners/{service_id}/logo/', svg_res.json()['logo_url'])
+
+        png_res = admin_client.post(
+            f'/api/v1/benefits/partners/{self.partner_books.id}/logo/',
+            {'logo': SimpleUploadedFile('lello.png', png_bytes, content_type='image/png')},
+            format='multipart',
+        )
+        self.assertEqual(png_res.status_code, 200)
+        self.assertTrue(png_res.json()['has_api_key'])
+
+        anon = APIClient()
+        get_svg = anon.get(f'/api/v1/benefits/partners/{service_id}/logo/')
+        self.assertEqual(get_svg.status_code, 200)
+        self.assertEqual(get_svg['X-Content-Type-Options'], 'nosniff')
+        self.assertIn("default-src 'none'", get_svg['Content-Security-Policy'])
+        svg_payload = b''.join(get_svg.streaming_content)
+        get_svg.close()
+        self.assertIn(b'<svg', svg_payload)
+
+        showcase = anon.get('/api/v1/benefits/public-showcase/')
+        self.assertEqual(showcase.status_code, 200)
+        items = showcase.json()
+        ws_item = next(item for item in items if item['id'] == service_id)
+        self.assertEqual(ws_item['partner_kind'], BenefitPartner.PartnerKind.DIGITAL_SERVICE)
+        self.assertEqual(ws_item['service_key'], 'google_workspace')
+        self.assertIn(f'/api/v1/benefits/partners/{service_id}/logo/', ws_item['logo_url'])
+
+        cat_res = student_client.get('/api/v1/benefits/catalog/')
+        self.assertEqual(cat_res.status_code, 200)
+        lello_offer = next(item for item in cat_res.json() if item['id'] == str(self.offer_free.id))
+        self.assertIn(f'/api/v1/benefits/partners/{self.partner_books.id}/logo/', lello_offer['partner_logo_url'])
+
+        redeem_res = student_client.post('/api/v1/benefits/redeem/', {'offer_id': str(self.offer_free.id)}, format='json')
+        self.assertEqual(redeem_res.status_code, 201)
+        self.assertIn(
+            f'/api/v1/benefits/partners/{self.partner_books.id}/logo/',
+            redeem_res.json()['partner_logo_url'],
+        )
+
+        del_res = admin_client.delete(f'/api/v1/benefits/partners/{service_id}/logo/')
+        self.assertEqual(del_res.status_code, 200)
+        self.assertIsNone(del_res.json()['logo_url'])
+        self.assertEqual(admin_client.delete(f'/api/v1/benefits/partners/{self.partner_books.id}/logo/').status_code, 200)

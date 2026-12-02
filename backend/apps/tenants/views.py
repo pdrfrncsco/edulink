@@ -21,6 +21,7 @@ from apps.core.permissions import (
     is_platform_admin,
 )
 from apps.core.throttling import ActionScopedThrottleMixin
+from apps.core.uploads import build_public_logo_response, validate_logo_upload
 from .models import CloudIntegration, DemoLead, OnboardingDocument, PlatformAuditLog, School
 from .serializers import (
     CloudIntegrationSerializer,
@@ -404,51 +405,18 @@ class SchoolLogoView(APIView):
             return [AllowAny()]
         return [IsPlatformAdminOrSchoolSecretary()]
 
-    @staticmethod
-    def _is_valid_image_bytes(uploaded_file) -> bool:
-        pos = uploaded_file.tell() if hasattr(uploaded_file, 'tell') else 0
-        head = uploaded_file.read(16)
-        if hasattr(uploaded_file, 'seek'):
-            uploaded_file.seek(pos)
-        if head.startswith(b'\x89PNG\r\n\x1a\n'):
-            return True
-        if head.startswith(b'\xff\xd8\xff'):
-            return True
-        if head[:4] == b'RIFF' and head[8:12] == b'WEBP':
-            return True
-        return False
-
     def get(self, request, school_id):
         school = get_object_or_404(School, id=school_id)
         if not school.logo_file or not school.logo_file.storage.exists(school.logo_file.name):
             return Response({'detail': 'Logótipo não encontrado.'}, status=status.HTTP_404_NOT_FOUND)
-
-        filename = Path(school.logo_file.name).name
-        content_type, _ = mimetypes.guess_type(filename)
-        response = FileResponse(
-            school.logo_file.open('rb'),
-            as_attachment=False,
-            filename=filename,
-            content_type=content_type or 'image/png',
-        )
-        response['X-Content-Type-Options'] = 'nosniff'
-        response['Cache-Control'] = 'public, max-age=86400'
-        return response
+        return build_public_logo_response(school.logo_file)
 
     def post(self, request, school_id):
         school = _get_authorized_school_or_403(request, school_id)
         uploaded = request.FILES.get('logo') or request.FILES.get('file')
-        if not uploaded:
-            return Response({'detail': 'Envie o ficheiro de imagem no campo logo.'}, status=status.HTTP_400_BAD_REQUEST)
-        if uploaded.size > 2 * 1024 * 1024:
-            return Response({'detail': 'O logótipo excede o limite de 2 MB.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        ext = Path(uploaded.name or '').suffix.lower().lstrip('.')
-        if ext not in {'png', 'jpg', 'jpeg', 'webp'} or not self._is_valid_image_bytes(uploaded):
-            return Response(
-                {'detail': 'Formato inválido. Utilize uma imagem PNG, JPG ou WebP válida.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        is_valid, error_detail = validate_logo_upload(uploaded, allow_svg=False)
+        if not is_valid:
+            return Response({'detail': error_detail}, status=status.HTTP_400_BAD_REQUEST)
 
         if school.logo_file:
             school.logo_file.delete(save=False)

@@ -109,7 +109,7 @@ class IssuePassportTokenAPIView(APIView):
             'school_name': user.school.name,
             'school_domain': user.school.domain or user.school.effective_site_host,
             'school_primary_color': user.school.primary_color,
-            'school_logo_url': user.school.logo_url,
+            'school_logo_url': user.school.effective_logo_url,
             'institution_type': user.school.institution_type,
             'is_canva_k12_eligible': user.school.is_canva_k12_eligible,
             'token': token,

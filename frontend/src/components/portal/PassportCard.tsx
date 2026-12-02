@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Check, Copy, ExternalLink, Maximize2 } from 'lucide-react';
-import { CopyButton, StatusBadge, cn } from '@/components/ui';
+import { CopyButton, ServiceBrandMark, StatusBadge, cn } from '@/components/ui';
 import { copyTextSafely, type PassportData } from './types';
 
 interface PassportCardProps {
@@ -43,26 +43,28 @@ export default function PassportCard({
       <div
         style={cardBgStyle}
         className={cn(
-          'text-white rounded-3xl p-6 shadow-xl relative overflow-hidden border',
+          'text-white rounded-3xl p-5 sm:p-6 shadow-md relative overflow-hidden border',
           isSuspended
-            ? 'bg-gradient-to-br from-stone-800 to-red-950 border-red-800/60'
+            ? 'bg-red-950 border-red-800/70'
             : 'border-white/15'
         )}
       >
         <div className="flex items-center justify-between gap-2 border-b border-white/15 pb-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            {passport.schoolLogoUrl && (
-              <img
-                src={passport.schoolLogoUrl}
-                alt={`Logótipo de ${passport.schoolName}`}
-                className="w-9 h-9 rounded-xl bg-white object-contain p-1 shrink-0"
-              />
-            )}
+            <ServiceBrandMark
+              name={passport.schoolName}
+              logoUrl={passport.schoolLogoUrl}
+              accentColor={passport.schoolPrimaryColor || '#0F766E'}
+              size="md"
+              className="rounded-xl bg-white border-white/25"
+            />
             <div className="min-w-0">
-              <span className="text-[10px] uppercase font-bold tracking-wider text-white/85 block">
-                Passaporte Académico Digital
+              <span className="text-[10px] uppercase font-semibold tracking-wider text-white/85 block">
+                {passport.institutionType === 'MESCTI_HIGHER_ED'
+                  ? 'Passaporte Académico · MESCTI'
+                  : 'Passaporte Escolar · MED'}
               </span>
-              <h1 className="text-sm font-bold text-white truncate">{passport.schoolName}</h1>
+              <h1 className="text-sm font-bold tracking-tight text-white truncate">{passport.schoolName}</h1>
             </div>
           </div>
 
@@ -109,7 +111,7 @@ export default function PassportCard({
           <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
             <div>
               <span className="text-[10px] uppercase text-white/80 block">N.º de BI / Processo</span>
-              <span className="font-semibold text-white font-mono">{passport.biNumber}</span>
+              <span className="font-semibold text-white tabular-nums">{passport.biNumber}</span>
             </div>
             <div>
               <span className="text-[10px] uppercase text-white/80 block">Ano Lectivo</span>
@@ -159,7 +161,7 @@ export default function PassportCard({
       <div className="grid grid-cols-2 gap-2">
         <a
           href={`/verify?token=${encodeURIComponent(passport.token)}`}
-          className="min-h-[44px] inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-white border border-stone-300 text-stone-800 text-xs font-semibold text-center hover:bg-stone-50 transition shadow-sm"
+          className="min-h-[44px] inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-white border border-stone-300 text-stone-800 text-xs font-semibold text-center hover:bg-stone-50 transition shadow-xs"
         >
           <span>Validar Cartão</span>
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

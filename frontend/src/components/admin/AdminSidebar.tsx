@@ -166,7 +166,7 @@ export default function AdminSidebar({
       {/* Desktop Sticky Sidebar */}
       <aside
         aria-label="Navegação do painel administrativo"
-        className="hidden lg:block sticky top-20 bg-white border border-stone-200 rounded-2xl p-4 shadow-sm"
+        className="hidden lg:block sticky top-20 bg-white border border-stone-200/90 rounded-2xl p-4 shadow-xs"
       >
         {activeSchool && !isPlatformAdmin && (
           <div className="mb-4 pb-4 border-b border-stone-100 flex items-center gap-2.5 px-1">
@@ -174,7 +174,7 @@ export default function AdminSidebar({
               <img
                 src={activeSchool.logo_url}
                 alt={`Logótipo de ${activeSchool.name}`}
-                className="w-8 h-8 rounded-lg object-cover border border-stone-200 shrink-0"
+                className="w-8 h-8 rounded-lg object-contain bg-white p-0.5 border border-stone-200/90 shrink-0"
               />
             ) : (
               <span
@@ -188,7 +188,7 @@ export default function AdminSidebar({
               </span>
             )}
             <div className="min-w-0">
-              <p className="text-xs font-bold text-stone-900 truncate">{activeSchool.name}</p>
+              <p className="text-xs font-semibold text-stone-900 truncate">{activeSchool.name}</p>
               <p className="text-[11px] font-mono text-stone-500 truncate">{effectiveHost}</p>
             </div>
           </div>

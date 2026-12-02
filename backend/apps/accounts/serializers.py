@@ -42,7 +42,7 @@ def build_user_payload(user, profile: UserProfile | None = None) -> dict:
         'school_official_domain': school.domain if school else None,
         'school_preview_slug': school.preview_slug if school else None,
         'school_primary_color': school.primary_color if school else '#0D9488',
-        'school_logo_url': school.logo_url if school else None,
+        'school_logo_url': school.effective_logo_url if school else None,
         'school_is_active': school.is_active if school else None,
         'institution_type': school.institution_type if school else None,
         'is_canva_k12_eligible': school.is_canva_k12_eligible if school else None,

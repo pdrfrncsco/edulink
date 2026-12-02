@@ -135,7 +135,7 @@ def verify_passport_token(token_str: str) -> dict:
             'school_name': school.name,
             'school_domain': _get_school_host(school),
             'school_primary_color': school.primary_color,
-            'school_logo_url': school.logo_url,
+            'school_logo_url': school.effective_logo_url,
             'institution_type': school.institution_type,
             'is_canva_k12_eligible': school.is_canva_k12_eligible,
             'apd_notified': school.apd_notified,
