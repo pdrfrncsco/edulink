@@ -37,9 +37,6 @@ export default function LandingNavbar() {
             <span className="font-bold text-lg tracking-tight text-stone-900 block leading-none">
               EduLink
             </span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-teal-700">
-              Angola · .edu.ao
-            </span>
           </div>
         </a>
 
@@ -59,7 +56,7 @@ export default function LandingNavbar() {
             href={PORTAL_URL}
             className="inline-flex items-center min-h-[40px] px-3.5 py-2 rounded-xl border border-stone-300 bg-white text-xs font-semibold text-stone-700 hover:bg-stone-50 transition"
           >
-            Portal Aluno / Docente
+            Portal Aluno/Docente
           </a>
           <a
             href={ADMIN_URL}
@@ -109,7 +106,7 @@ export default function LandingNavbar() {
               href={PORTAL_URL}
               className="min-h-[44px] flex items-center justify-center rounded-xl border border-stone-300 text-xs font-semibold text-stone-800"
             >
-              Portal PWA
+              Portal
             </a>
             <a
               href={ADMIN_URL}

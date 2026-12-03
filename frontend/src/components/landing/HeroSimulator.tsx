@@ -39,7 +39,7 @@ export default function HeroSimulator({
         <div className="lg:col-span-5 space-y-5">
           <div className="space-y-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-teal-700">
-              Simulador de Identidade
+              Simulador
             </span>
             <h2
               id="simulator-section-heading"
@@ -68,7 +68,7 @@ export default function HeroSimulator({
             </li>
             <li className="flex items-baseline gap-2.5">
               <span className="tabular-nums font-semibold text-teal-700">03.</span>
-              <span>Validamos o contraste legível do cartão digital para uso na portaria.</span>
+              <span>Validamos o contraste legível do cartão digital para uso na portaria e em parceiros.</span>
             </li>
           </ol>
 

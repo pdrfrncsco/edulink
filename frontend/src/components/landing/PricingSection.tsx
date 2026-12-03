@@ -18,7 +18,7 @@ export default function PricingSection({ onOpenDemo }: PricingSectionProps) {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-2 max-w-2xl">
             <span className="text-xs font-bold uppercase tracking-wider text-teal-700">
-              Preços em Kwanzas (AOA)
+              Preços Ajustados
             </span>
             <h2 className="text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
               Escolha o plano conforme o tamanho da instituição

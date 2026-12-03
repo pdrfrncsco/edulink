@@ -47,7 +47,7 @@ export default function RoiCalculator({ onOpenDemo }: RoiCalculatorProps) {
         <div className="lg:col-span-6 space-y-6">
           <div className="space-y-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-teal-700">
-              Cálculo por Estudante em Kwanzas (AOA)
+              Cálculo por Estudante
             </span>
             <h2 className="font-heading text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
               Simular o custo anual por estudante
@@ -88,7 +88,7 @@ export default function RoiCalculator({ onOpenDemo }: RoiCalculatorProps) {
             <div>
               <div className="flex justify-between text-xs font-bold text-stone-800 mb-1.5">
                 <label htmlFor="calc-card-fee">
-                  Taxa anual de Cartão Digital / Matrícula (opcional)
+                  Taxa anual de Cartão Digital/Matrícula (opcional)
                 </label>
                 <span className="tabular-nums font-semibold text-teal-800">{formatKz(cardFeeAoa)} / aluno</span>
               </div>
@@ -137,7 +137,7 @@ export default function RoiCalculator({ onOpenDemo }: RoiCalculatorProps) {
                     calcTutela === 'MESCTI_HIGHER_ED' ? 'bg-teal-700 text-white' : 'text-stone-600'
                   )}
                 >
-                  Universidade / IES
+                  Universidade/IES
                 </button>
               </div>
             </div>

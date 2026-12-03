@@ -33,7 +33,7 @@ export default function SimulatorPreviewCard({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-3">
         <div>
           <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-700 block">
-            Simulador em direto
+            Simular
           </span>
           <h2 className="font-heading text-sm font-bold tracking-tight text-stone-900">
             Pré-visualização do endereço e do cartão escolar
@@ -157,7 +157,7 @@ export default function SimulatorPreviewCard({
 
             <div className="relative z-10 flex items-center justify-between gap-2 bg-stone-950/35 rounded-xl p-2 text-[10px]">
               <span>
-                Prova comercial: <strong className="font-mono">{simPreviewDomain}</strong>
+                Dominio: <strong className="font-mono">{simPreviewDomain}</strong>
               </span>
             </div>
           </div>

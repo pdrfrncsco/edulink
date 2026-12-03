@@ -115,7 +115,7 @@ export default function ShowcaseLogoStrip() {
           </h2>
           <span className="text-xs text-stone-500">
             Integrado com domínio oficial <span className="font-mono text-stone-700">.edu.ao</span> e
-            Passaporte QR
+            Cartão QR
           </span>
         </div>
 

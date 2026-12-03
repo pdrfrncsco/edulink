@@ -16,23 +16,19 @@ export default function LandingHero({ onOpenDemo }: LandingHeroProps) {
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
         <div className="lg:col-span-6 space-y-6">
-          <StatusBadge tone="brand" size="md" dot className="px-3.5 py-1">
-            Ano Lectivo 2026/2027 · Angola · Faturação AGT
-          </StatusBadge>
 
           <h1
             id="landing-hero-heading"
             className="font-heading text-3xl sm:text-5xl font-bold tracking-tight text-stone-900 leading-[1.1]"
           >
             Domínio <span className="font-mono text-teal-700">.edu.ao</span> e identidade digital
-            escolar
+            acádemica.
           </h1>
 
           <p className="text-base sm:text-lg text-stone-600 leading-relaxed max-w-xl">
-            Com o Alvará do MED ou MESCTI, tratamos do registo na DNS.AO, publicamos o site oficial,
-            ativamos as contas Google Workspace, Microsoft 365 e Canva Educação e preparamos o dossiê
-            da <strong className="font-semibold text-stone-900">APD (Lei n.º 22/11)</strong>, tudo
-            liquidado em Kwanzas.
+            Tratamos do registo na DNS.AO, publicamos o site oficial,
+            ativamos as contas Google Workspace, Microsoft 365 e Canva Educação e preparamos o dossiê da APD.
+           <strong className="font-semibold text-stone-900"> Rápido e Simples</strong>
           </p>
 
           <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 pt-1">
@@ -63,9 +59,9 @@ export default function LandingHero({ onOpenDemo }: LandingHeroProps) {
             </div>
             <div>
               <dt className="font-heading text-base sm:text-xl font-bold tracking-tight text-stone-900">
-                Em Kwanzas
+                Acesso Garantidos
               </dt>
-              <dd className="text-stone-600 mt-0.5">Multicaixa Express, KWiK e Fatura AGT</dd>
+              <dd className="text-stone-600 mt-0.5">Microsoft, Google, Github, Canva, etc.</dd>
             </div>
             <div>
               <dt className="font-heading text-base sm:text-xl font-bold tracking-tight text-stone-900">
