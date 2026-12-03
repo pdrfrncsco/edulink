@@ -76,7 +76,29 @@ class KeycloakAdminService:
             return {'location': resp.headers.get('Location', '')}
         return resp.json()
 
-    def sync_academic_user(self, academic_user: AcademicUser) -> dict:
+    def _find_user_id(self, username: str) -> str | None:
+        existing = self._request(
+            'GET',
+            f"/admin/realms/{self.realm}/users",
+            params={'username': username, 'exact': 'true'},
+        )
+        if isinstance(existing, list) and existing:
+            return existing[0]['id']
+        return None
+
+    def set_user_password(self, keycloak_id: str, password: str, *, temporary: bool = False) -> None:
+        """Define a palavra-passe do utilizador no Realm Keycloak."""
+        self._request(
+            'PUT',
+            f"/admin/realms/{self.realm}/users/{keycloak_id}/reset-password",
+            json_body={
+                'type': 'password',
+                'value': password,
+                'temporary': temporary,
+            },
+        )
+
+    def sync_academic_user(self, academic_user: AcademicUser, password: str | None = None) -> dict:
         """Cria ou atualiza o utilizador académico no Realm Keycloak para SSO."""
         if self.is_sandbox:
             return {
@@ -86,11 +108,7 @@ class KeycloakAdminService:
             }
 
         first_name, last_name = split_full_name(academic_user.full_name)
-        existing = self._request(
-            'GET',
-            f"/admin/realms/{self.realm}/users",
-            params={'username': academic_user.institutional_email, 'exact': 'true'},
-        )
+        kc_id = self._find_user_id(academic_user.institutional_email)
         user_payload = {
             'username': academic_user.institutional_email,
             'email': academic_user.institutional_email,
@@ -106,29 +124,29 @@ class KeycloakAdminService:
             },
         }
 
-        if isinstance(existing, list) and existing:
-            kc_id = existing[0]['id']
+        if kc_id:
             self._request('PUT', f"/admin/realms/{self.realm}/users/{kc_id}", json_body=user_payload)
-            return {'status': 'UPDATED', 'keycloak_id': kc_id, 'username': academic_user.institutional_email}
+            result = {'status': 'UPDATED', 'keycloak_id': kc_id, 'username': academic_user.institutional_email}
+        else:
+            created = self._request('POST', f"/admin/realms/{self.realm}/users", json_body=user_payload)
+            kc_id = (created.get('location') or '').rsplit('/', 1)[-1]
+            result = {'status': 'CREATED', 'keycloak_id': kc_id, 'username': academic_user.institutional_email}
 
-        created = self._request('POST', f"/admin/realms/{self.realm}/users", json_body=user_payload)
-        kc_id = (created.get('location') or '').rsplit('/', 1)[-1]
-        return {'status': 'CREATED', 'keycloak_id': kc_id, 'username': academic_user.institutional_email}
+        if password and kc_id:
+            self.set_user_password(kc_id, password, temporary=False)
+            result['password_synced'] = True
+
+        return result
 
     def disable_user(self, institutional_email: str) -> dict:
         """Desativa o utilizador no Keycloak e termina sessões SSO (ex: matrícula SUSPENDED)."""
         if self.is_sandbox:
             return {'status': 'SANDBOX_DISABLED', 'username': institutional_email}
 
-        existing = self._request(
-            'GET',
-            f"/admin/realms/{self.realm}/users",
-            params={'username': institutional_email, 'exact': 'true'},
-        )
-        if not isinstance(existing, list) or not existing:
+        kc_id = self._find_user_id(institutional_email)
+        if not kc_id:
             return {'status': 'NOT_FOUND', 'username': institutional_email}
 
-        kc_id = existing[0]['id']
         self._request('PUT', f"/admin/realms/{self.realm}/users/{kc_id}", json_body={'enabled': False})
         self._request('POST', f"/admin/realms/{self.realm}/users/{kc_id}/logout")
         return {'status': 'DISABLED', 'keycloak_id': kc_id, 'username': institutional_email}
@@ -151,3 +169,20 @@ class KeycloakAdminService:
                 'mapped_attributes': ['email', 'firstName', 'lastName', 'school_domain', 'academic_role'],
             },
         }
+
+
+def sync_academic_password_to_keycloak(academic_user: AcademicUser, password: str) -> None:
+    """
+    Sincroniza a conta académica e a respetiva palavra-passe com o Keycloak após commit,
+    sem bloquear a operação no Django caso o Keycloak esteja temporariamente indisponível.
+    """
+    if not password:
+        return
+    try:
+        KeycloakAdminService().sync_academic_user(academic_user, password=password)
+    except KeycloakSyncError as exc:
+        logger.warning(
+            "Falha ao sincronizar palavra-passe SSO no Keycloak para %s: %s",
+            academic_user.institutional_email,
+            exc,
+        )

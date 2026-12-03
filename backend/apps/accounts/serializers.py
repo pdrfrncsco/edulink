@@ -8,6 +8,7 @@ from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import UserProfile
+from apps.accounts.services.keycloak_service import sync_academic_password_to_keycloak
 from apps.core.notifications import _public_base_url, send_password_reset_email
 from apps.core.permissions import get_user_profile
 from apps.directory.models import AcademicUser
@@ -178,11 +179,12 @@ class ActivateAcademicAccountSerializer(serializers.Serializer):
         first_name = parts[0] if parts else ''
         last_name = parts[1] if len(parts) > 1 else ''
         email = academic_user.institutional_email.lower()
+        raw_password = validated_data['password']
 
         user = User.objects.create_user(
             username=email,
             email=email,
-            password=validated_data['password'],
+            password=raw_password,
             first_name=first_name,
             last_name=last_name,
         )
@@ -196,6 +198,9 @@ class ActivateAcademicAccountSerializer(serializers.Serializer):
             role=role,
             school=academic_user.school,
             academic_user=academic_user,
+        )
+        transaction.on_commit(
+            lambda: sync_academic_password_to_keycloak(academic_user, raw_password)
         )
         return user
 
@@ -311,8 +316,17 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         attrs['user'] = user
         return attrs
 
+    @transaction.atomic
     def save(self):
         user = self.validated_data['user']
-        user.set_password(self.validated_data['new_password'])
+        new_password = self.validated_data['new_password']
+        user.set_password(new_password)
         user.save(update_fields=['password'])
+
+        profile = get_user_profile(user)
+        if profile and profile.academic_user_id:
+            academic_user = profile.academic_user
+            transaction.on_commit(
+                lambda: sync_academic_password_to_keycloak(academic_user, new_password)
+            )
         return user

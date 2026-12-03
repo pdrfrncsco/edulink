@@ -368,3 +368,107 @@ class MultiTenantAuthAndIsolationTests(TestCase):
             self.assertNotEqual(res.status_code, 429, f'Verify bloqueado antes do limite na chamada {idx + 1}')
         throttled_verify = anon.get('/api/v1/passport/verify/')
         self.assertEqual(throttled_verify.status_code, 429)
+
+    def test_academic_activation_and_reset_sync_password_to_keycloak(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from urllib.parse import parse_qs, urlparse
+        from django.core import mail
+
+        anon = APIClient()
+        with override_settings(KEYCLOAK_ADMIN_PASSWORD='secret'):
+            with patch('apps.accounts.services.keycloak_service.requests.post') as mock_post, patch(
+                'apps.accounts.services.keycloak_service.requests.request'
+            ) as mock_req:
+                mock_post.return_value = SimpleNamespace(status_code=200, json=lambda: {'access_token': 'kc-tok'})
+                mock_req.side_effect = [
+                    SimpleNamespace(status_code=200, content=b'[]', json=lambda: []),
+                    SimpleNamespace(status_code=201, content=b'', headers={'Location': 'http://keycloak/users/kc-b-1'}),
+                    SimpleNamespace(status_code=204, content=b'', headers={}),
+                ]
+                with self.captureOnCommitCallbacks(execute=True):
+                    act_res = anon.post(
+                        '/api/v1/auth/activate-academic/',
+                        {
+                            'institutional_email': 'maria.beta@beta.edu.ao',
+                            'bi_or_student_id': '00998877LA001',
+                            'password': 'StudentPass2026!',
+                        },
+                        format='json',
+                    )
+                self.assertEqual(act_res.status_code, 201)
+                self.assertEqual(mock_req.call_count, 3)
+                reset_call = mock_req.call_args_list[2]
+                self.assertEqual(reset_call.args[0], 'PUT')
+                self.assertIn('/users/kc-b-1/reset-password', reset_call.args[1])
+                self.assertEqual(
+                    reset_call.kwargs['json'],
+                    {'type': 'password', 'value': 'StudentPass2026!', 'temporary': False},
+                )
+
+            # Password reset para utilizador académico também sincroniza a nova senha no Keycloak
+            mail.outbox.clear()
+            req_res = anon.post(
+                '/api/v1/auth/password-reset/request/',
+                {'email': 'maria.beta@beta.edu.ao', 'next_path': '/portal'},
+                format='json',
+            )
+            self.assertEqual(req_res.status_code, 200)
+            link = next(line.strip() for line in mail.outbox[0].body.splitlines() if '?uid=' in line)
+            qs = parse_qs(urlparse(link).query)
+
+            with patch('apps.accounts.services.keycloak_service.requests.post') as mock_post, patch(
+                'apps.accounts.services.keycloak_service.requests.request'
+            ) as mock_req:
+                mock_post.return_value = SimpleNamespace(status_code=200, json=lambda: {'access_token': 'kc-tok'})
+                mock_req.side_effect = [
+                    SimpleNamespace(status_code=200, content=b'[{}]', json=lambda: [{'id': 'kc-b-1'}]),
+                    SimpleNamespace(status_code=204, content=b'', headers={}),
+                    SimpleNamespace(status_code=204, content=b'', headers={}),
+                ]
+                with self.captureOnCommitCallbacks(execute=True):
+                    confirm_res = anon.post(
+                        '/api/v1/auth/password-reset/confirm/',
+                        {
+                            'uid': qs['uid'][0],
+                            'token': qs['token'][0],
+                            'new_password': 'NewStudentPass#2026',
+                        },
+                        format='json',
+                    )
+                self.assertEqual(confirm_res.status_code, 200)
+                self.assertEqual(mock_req.call_count, 3)
+                self.assertEqual(
+                    mock_req.call_args_list[2].kwargs['json'],
+                    {'type': 'password', 'value': 'NewStudentPass#2026', 'temporary': False},
+                )
+
+    def test_academic_activation_succeeds_even_if_keycloak_is_unreachable(self):
+        from unittest.mock import patch
+        import requests
+
+        student_a = AcademicUser.objects.create(
+            school=self.school_a,
+            full_name='Pedro Alpha',
+            role=AcademicUser.Role.TEACHER,
+            institutional_email='pedro.alpha@alpha.edu.ao',
+            bi_or_student_id='00112233LA009',
+        )
+        anon = APIClient()
+        with override_settings(KEYCLOAK_ADMIN_PASSWORD='secret'):
+            with patch(
+                'apps.accounts.services.keycloak_service.requests.post',
+                side_effect=requests.ConnectionError('Keycloak offline'),
+            ):
+                with self.captureOnCommitCallbacks(execute=True):
+                    res = anon.post(
+                        '/api/v1/auth/activate-academic/',
+                        {
+                            'institutional_email': student_a.institutional_email,
+                            'bi_or_student_id': student_a.bi_or_student_id,
+                            'password': 'TeacherPass#2026',
+                        },
+                        format='json',
+                    )
+                self.assertEqual(res.status_code, 201)
+                self.assertTrue(get_user_model().objects.filter(email=student_a.institutional_email).exists())
