@@ -120,7 +120,7 @@ export default function BenefitsCatalogPanel({
       setLogoModalPartner(updated);
       onFeedback({
         type: 'success',
-        message: `Logótipo de "${updated.name}" publicado para os painéis, site e Portal PWA.`,
+        message: `Logótipo de "${updated.name}" publicado para os painéis, site e Portal.`,
       });
       await onReload();
     } catch (err: unknown) {
@@ -218,7 +218,7 @@ export default function BenefitsCatalogPanel({
           <p className="text-xs text-stone-600">
             {isPlatformAdmin
               ? 'Gestão global de parceiros comerciais, serviços cloud académicos, logótipos e chaves POS.'
-              : 'Catálogo nacional de vantagens e serviços ativos para estudantes e docentes no Portal PWA.'}
+              : 'Catálogo nacional de vantagens e serviços ativos para estudantes e docentes no Portal.'}
           </p>
         </div>
         {!isPlatformAdmin && (

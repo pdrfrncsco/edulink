@@ -48,7 +48,7 @@ export default function SchoolSiteHeader({
 
         <div className="flex items-center gap-2 shrink-0">
           <ButtonLink href={portalUrl} variant="outline" size="md" className="px-3 sm:px-4 text-xs">
-            Portal PWA
+            Portal
           </ButtonLink>
           <ButtonLink
             href={adminUrl}

@@ -243,7 +243,7 @@ export default function DirectoryTab({
               href={
                 buildWhatsAppHref(
                   u.phone,
-                  `Olá ${u.full_name}, a sua conta académica (${u.institutional_email}) está pronta na EduLink. Aceda ao Portal PWA e clique em "Ativar Conta" com o BI/Processo ${u.bi_or_student_id}.`
+                  `Olá ${u.full_name}, a sua conta académica (${u.institutional_email}) está pronta na EduLink. Aceda ao Podo Aluno/Docente e clique em "Ativar Conta" com o BI/Processo ${u.bi_or_student_id}.`
                 ) || '#'
               }
               target="_blank"

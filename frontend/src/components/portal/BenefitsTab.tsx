@@ -139,9 +139,8 @@ export default function BenefitsTab({
     <Card padding="sm" className="space-y-3" aria-labelledby="club-heading">
       <div className="flex items-center justify-between gap-2">
         <h2 id="club-heading" className="text-xs font-bold uppercase tracking-wider text-stone-700">
-          Clube de Benefícios Angola
+          Clube de Benefícios
         </h2>
-        <StatusBadge tone="brand">{offers.length} vantagem(ns)</StatusBadge>
       </div>
 
       {benefitNotice && (

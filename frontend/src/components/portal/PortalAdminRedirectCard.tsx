@@ -24,7 +24,7 @@ export default function PortalAdminRedirectCard({
       <h1 className="text-lg font-bold text-stone-900">Acesso Administrativo</h1>
       <p className="text-sm text-stone-600">
         A conta <span className="font-mono">{authUser.email}</span> destina-se ao Painel
-        Administrativo e não possui Passaporte de Estudante/Docente.
+        Administrativo e não possui Cartão de Estudante/Docente.
       </p>
       <div className="flex flex-wrap justify-center gap-3">
         <ButtonLink href={isPlatformAdmin ? '/ops' : '/admin'} size="md" className="text-xs">

@@ -139,7 +139,7 @@ export default function BenefitsWalletPanel({
             <div className="flex items-center gap-1.5">
               <Receipt className="h-3.5 w-3.5 text-stone-500" aria-hidden="true" />
               <h4 id="wallet-payments-heading" className="text-[11px] font-bold uppercase tracking-wider text-stone-600">
-                Pagamentos MCX / KWiK ({payments.length})
+                Pagamentos MCX/KWiK ({payments.length})
               </h4>
             </div>
             {payments.length > 5 && (

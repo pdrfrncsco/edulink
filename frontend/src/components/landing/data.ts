@@ -23,7 +23,6 @@ export const PERSONA_DATA: Record<
   {
     title: string;
     subtitle: string;
-    highlight: string;
     items: { title: string; desc: string }[];
   }
 > = {
@@ -31,14 +30,13 @@ export const PERSONA_DATA: Record<
     title: 'Para Direções Escolares e Secretarias',
     subtitle:
       'Entregue os documentos uma única vez e receba o domínio, o site institucional e as contas configuradas sem contratar agência web nem equipa técnica interna.',
-    highlight: 'Pagamento em Kwanzas com Fatura Eletrónica AGT',
     items: [
       {
         title: 'Site Oficial e Domínio .edu.ao',
         desc: 'Submetemos o pedido na DNS.AO, configuramos o certificado SSL e publicamos o site com os requisitos exigidos nas verificações da Google e Microsoft.',
       },
       {
-        title: 'Importação em Lote por Excel / CSV',
+        title: 'Importação em Lote por Excel/CSV',
         desc: 'Registe 500 ou 2.000 estudantes de uma só vez. Ao anular uma matrícula, os acessos em nuvem e a validação do cartão QR são suspensos automaticamente.',
       },
       {
@@ -46,7 +44,7 @@ export const PERSONA_DATA: Record<
         desc: 'Geração da documentação de notificação à Agência de Proteção de Dados e envio digital dos termos de consentimento aos encarregados de educação.',
       },
       {
-        title: 'Identidade Própria perante as Famílias',
+        title: 'Identidade Própria perante os Encarregados',
         desc: 'Apresente site institucional oficial, e-mails da escola para alunos e docentes e cartão académico verificável na portaria.',
       },
     ],
@@ -55,7 +53,7 @@ export const PERSONA_DATA: Record<
     title: 'Para Professores e Coordenação Pedagógica',
     subtitle:
       'Contas institucionais para lecionar, partilhar fichas com as turmas e aceder a ferramentas educativas reconhecidas pelo vínculo escolar.',
-    highlight: 'Contas Faculty + Canva Educação gratuito no MED (K-12)',
+
     items: [
       {
         title: 'Canva para Educação Gratuito (MED)',
@@ -79,7 +77,7 @@ export const PERSONA_DATA: Record<
     title: 'Para Estudantes e Encarregados de Educação',
     subtitle:
       'Cartão académico no telemóvel preparado para funcionar mesmo sem internet e abrir acesso a contas educativas reconhecidas.',
-    highlight: 'Aplicação móvel leve para redes 3G/4G em Angola',
+   
     items: [
       {
         title: 'E-mail Institucional Próprio (@escola.edu.ao)',

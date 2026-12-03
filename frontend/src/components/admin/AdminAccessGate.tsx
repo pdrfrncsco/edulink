@@ -16,7 +16,7 @@ export default function AdminAccessGate({ authUser, surfaceMode, onLogout }: Adm
   const isOpsSurface = surfaceMode === 'ops';
   const targetHref = authUser.role === 'SCHOOL_SECRETARY' ? '/admin' : '/portal';
   const targetLabel =
-    authUser.role === 'SCHOOL_SECRETARY' ? 'Ir para Painel da Escola' : 'Ir para Portal PWA';
+    authUser.role === 'SCHOOL_SECRETARY' ? 'Ir para Painel da Escola' : 'Ir para Portal do Aluno/Docente';
 
   return (
     <Card padding="lg" className="max-w-lg mx-auto text-center space-y-4">

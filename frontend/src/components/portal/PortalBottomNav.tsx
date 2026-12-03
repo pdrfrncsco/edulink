@@ -47,7 +47,7 @@ export default function PortalBottomNav({
     >
       <div
         role="tablist"
-        aria-label="Secções do Passaporte Académico"
+        aria-label="Secções do Cartão Académico"
         className={cn(
           'max-w-md mx-auto grid',
           tabs.length === 4 ? 'grid-cols-4' : 'grid-cols-3'

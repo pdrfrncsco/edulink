@@ -14,11 +14,11 @@ export default function PortalLayout({
               E
             </div>
             <span className="font-heading font-bold text-sm tracking-tight text-stone-900">
-              EduLink Passaporte
+              EduLink
             </span>
           </div>
           <span className="text-[11px] font-semibold bg-teal-50 border border-teal-200 text-teal-800 px-2.5 py-0.5 rounded-full">
-            PWA Académico
+            Portal Académico
           </span>
         </div>
       </header>
@@ -26,7 +26,7 @@ export default function PortalLayout({
         {children}
       </main>
       <footer className="text-center py-4 text-[11px] text-stone-500">
-        Cartão Digital Verificável EduLink • Angola 2026
+        Cartão Digital Verificável EduLink - Angola 2027
       </footer>
     </div>
   );

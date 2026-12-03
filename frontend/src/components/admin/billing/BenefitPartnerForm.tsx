@@ -173,7 +173,7 @@ export default function BenefitPartnerForm({
         compact
         allowSvg
         title="Logótipo Oficial (Opcional)"
-        description="Aparece na landing institucional, site escolar e Clube de Benefícios no Portal PWA."
+        description="Aparece na landing institucional, site escolar e Clube de Benefícios no Portal."
         selectedFile={logoFile}
         serviceKey={isDigitalService ? serviceKey : null}
         brandName={partnerName || (isDigitalService ? 'Serviço Digital' : 'Parceiro Comercial')}

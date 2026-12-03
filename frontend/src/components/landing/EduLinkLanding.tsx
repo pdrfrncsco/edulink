@@ -177,7 +177,7 @@ export default function EduLinkLanding() {
               Secretaria Escolar
             </a>
             <a href={PORTAL_URL} className="hover:text-teal-800 py-1">
-              Portal PWA
+              Portal
             </a>
             <a href="/verify" className="hover:text-teal-800 py-1">
               Verificar Cartão QR

@@ -90,7 +90,7 @@ export default function PassportCard({
         <div className="relative z-10 py-5 space-y-3">
           <div>
             <span className="text-[10px] uppercase font-semibold text-white/80 block">
-              {isTeacher ? 'Docente Verificado' : 'Estudante Verificado'}
+              {isTeacher ? 'Docente Ativo' : 'Estudante Matriculado'}
             </span>
             <span className="text-lg font-bold tracking-tight text-white block">
               {passport.fullName}
@@ -115,7 +115,7 @@ export default function PassportCard({
 
           <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
             <div>
-              <span className="text-[10px] uppercase text-white/80 block">N.º de BI / Processo</span>
+              <span className="text-[10px] uppercase text-white/80 block">N.º de BI/Processo</span>
               <span className="font-semibold text-white tabular-nums">{passport.biNumber}</span>
             </div>
             <div>
@@ -126,7 +126,7 @@ export default function PassportCard({
 
           <div>
             <span className="text-[10px] uppercase text-white/80 block">
-              {isTeacher ? 'Departamento / Disciplina' : 'Turma / Curso'}
+              {isTeacher ? 'Departamento/Disciplina' : 'Turma/Curso'}
             </span>
             <span className="text-xs font-semibold text-white">{passport.gradeClass}</span>
           </div>
@@ -158,7 +158,7 @@ export default function PassportCard({
             </div>
           )}
           <span className="text-[10px] text-stone-600 font-medium text-center">
-            Cartão digital verificável · Apresente na portaria ou estabelecimentos parceiros
+            Cartão digital verificável - Apresente na portaria ou estabelecimentos parceiros
           </span>
         </div>
       </div>
