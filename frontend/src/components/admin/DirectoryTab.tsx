@@ -7,6 +7,7 @@ import {
   Card,
   ConfirmModal,
   DataTable,
+  Modal,
   StatusBadge,
   type DataTableColumn,
 } from '@/components/ui';
@@ -40,6 +41,7 @@ export default function DirectoryTab({
   const [confirmSuspendUser, setConfirmSuspendUser] = useState<AcademicUser | null>(null);
   const [addUserOpen, setAddUserOpen] = useState(false);
   const [promoteYearOpen, setPromoteYearOpen] = useState(false);
+  const [csvModalOpen, setCsvModalOpen] = useState(false);
 
   const loadUsers = async (nextPage = usersPage) => {
     if (!schoolId) {
@@ -260,17 +262,6 @@ export default function DirectoryTab({
 
   return (
     <div className="space-y-6">
-      <CsvImportPanel
-        schoolId={schoolId}
-        loading={loading}
-        onSetLoading={setLoading}
-        onFeedback={onFeedback}
-        onImported={async () => {
-          await loadUsers();
-          onDirectoryUpdated();
-        }}
-      />
-
       <Card padding="lg" className="space-y-4">
         <DirectoryToolbar
           schoolId={schoolId}
@@ -285,6 +276,7 @@ export default function DirectoryTab({
           onSendBulkInvites={handleBulkActivationInvites}
           onOpenAddUser={() => setAddUserOpen(true)}
           onOpenPromoteYear={() => setPromoteYearOpen(true)}
+          onOpenCsvImport={() => setCsvModalOpen(true)}
         />
 
         {hasLegacyDemoEmails && officialDomain && (
@@ -325,9 +317,29 @@ export default function DirectoryTab({
               ? 'Nenhum utilizador encontrado para esta escola'
               : 'Selecione uma escola primeiro'
           }
-          emptyDescription="Importe uma folha Excel (.xlsx) ou CSV acima ou clique em Adicionar Pessoa."
+          emptyDescription="Clique em Importar Excel / CSV para carregamento em lote ou em Adicionar Pessoa."
         />
       </Card>
+
+      <Modal
+        open={csvModalOpen}
+        onClose={() => !loading && setCsvModalOpen(false)}
+        title="Importar Alunos e Docentes (Excel / CSV)"
+        description="Carregue ficheiros .xlsx ou .csv para criar matrículas em massa e gerar contas .edu.ao."
+        size="xl"
+      >
+        <CsvImportPanel
+          schoolId={schoolId}
+          loading={loading}
+          onSetLoading={setLoading}
+          onFeedback={onFeedback}
+          onImported={async () => {
+            await loadUsers();
+            onDirectoryUpdated();
+            setCsvModalOpen(false);
+          }}
+        />
+      </Modal>
 
       <SingleUserFormModal
         open={addUserOpen}

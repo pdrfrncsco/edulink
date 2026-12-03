@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { CalendarArrowUp, Mail, Search, UserPlus } from 'lucide-react';
+import { CalendarArrowUp, FileSpreadsheet, Mail, Search, UserPlus } from 'lucide-react';
 import { Button, Input } from '@/components/ui';
 
 interface DirectoryToolbarProps {
@@ -14,9 +14,10 @@ interface DirectoryToolbarProps {
   onSendBulkInvites: () => void;
   onOpenAddUser: () => void;
   onOpenPromoteYear: () => void;
+  onOpenCsvImport: () => void;
 }
 
-/** Header toolbar with single-user creation, bulk `.edu.ao` invites, year promotion, and search. */
+/** Header toolbar with single-user creation, CSV import modal, bulk `.edu.ao` invites, year promotion, and search. */
 export default function DirectoryToolbar({
   schoolId,
   userCount,
@@ -27,6 +28,7 @@ export default function DirectoryToolbar({
   onSendBulkInvites,
   onOpenAddUser,
   onOpenPromoteYear,
+  onOpenCsvImport,
 }: DirectoryToolbarProps) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -49,6 +51,16 @@ export default function DirectoryToolbar({
           leftIcon={<UserPlus className="h-3.5 w-3.5" aria-hidden="true" />}
         >
           Adicionar Pessoa
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!schoolId || loading}
+          onClick={onOpenCsvImport}
+          leftIcon={<FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />}
+        >
+          Importar Excel / CSV
         </Button>
         <Button
           type="button"

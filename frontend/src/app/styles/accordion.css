@@ -51,3 +51,51 @@
     transition-behavior: allow-discrete;
   }
 }
+
+/* Inline progressive disclosure (<details>/<summary>) with chevron placed before label text */
+.edulink-disclosure summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+
+.edulink-disclosure summary::-webkit-details-marker {
+  display: none;
+}
+
+.edulink-disclosure .edulink-disclosure-chevron {
+  transform: rotate(-90deg);
+  transition: transform 0.2s ease;
+}
+
+.edulink-disclosure details[open] .edulink-disclosure-chevron {
+  transform: rotate(0deg);
+}
+
+.edulink-disclosure details::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.edulink-disclosure details:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edulink-disclosure .edulink-disclosure-chevron {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .edulink-disclosure details::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}

@@ -22,6 +22,29 @@ dialog:modal {
   overscroll-behavior: contain;
 }
 
+.edulink-drawer {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  inset-block: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .edulink-drawer[open] {
+    animation: edulink-drawer-slide 0.2s ease-out;
+  }
+
+  @keyframes edulink-drawer-slide {
+    from {
+      transform: translateX(1.5rem);
+      opacity: 0;
+    }
+    to {
+      transform: translateX(0);
+      opacity: 1;
+    }
+  }
+}
+
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;

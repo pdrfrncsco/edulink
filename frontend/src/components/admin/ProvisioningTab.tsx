@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Button, Card } from '@/components/ui';
+import { Button, Card, Modal, TabPanel, Tabs, type TabOption } from '@/components/ui';
 import ActiveIntegrationsGrid from './provisioning/ActiveIntegrationsGrid';
 import CloudConnectorForm from './provisioning/CloudConnectorForm';
 import KeycloakSsoCard from './provisioning/KeycloakSsoCard';
@@ -31,6 +31,8 @@ export default function ProvisioningTab({ schoolId, onFeedback }: ProvisioningTa
   } | null>(null);
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(Boolean(schoolId));
+  const [subTab, setSubTab] = useState<'integrations' | 'logs'>('integrations');
+  const [connectorModalOpen, setConnectorModalOpen] = useState(false);
 
   const loadData = async () => {
     if (!schoolId) {
@@ -122,6 +124,7 @@ export default function ProvisioningTab({ schoolId, onFeedback }: ProvisioningTa
         type: 'success',
         message: `Credenciais ${provider} encriptadas (AES-256/Fernet) e guardadas com segurança!`,
       });
+      setConnectorModalOpen(false);
       await loadData();
     } catch (err: any) {
       onFeedback({ type: 'error', message: err.message || 'Erro ao guardar integração.' });
@@ -173,35 +176,84 @@ export default function ProvisioningTab({ schoolId, onFeedback }: ProvisioningTa
     }
   };
 
+  const tabItems: TabOption<'integrations' | 'logs'>[] = [
+    { id: 'integrations', label: 'Integrações Cloud & SSO', badge: integrations.length },
+    { id: 'logs', label: 'Histórico de Sincronização', badge: logs.length },
+  ];
+
   return (
-    <div className="space-y-6">
-      <Card padding="lg" className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-stone-100 pb-4">
-          <div>
-            <h2 id="cloud-form-heading" className="text-lg font-bold text-stone-900">
-              Conectores Cloud (Google Admin SDK &amp; Microsoft Graph)
-            </h2>
-            <p className="text-xs sm:text-sm text-stone-500">
-              As credenciais são encriptadas com Fernet (AES-256) antes de serem persistidas na
-              base de dados.
-            </p>
+    <div className="space-y-5">
+      <Tabs
+        items={tabItems}
+        value={subTab}
+        onChange={setSubTab}
+        ariaLabel="Subsecções de provisionamento e histórico cloud"
+        idPrefix="provisioning"
+        variant="underline"
+      />
+
+      <TabPanel idPrefix="provisioning" tabId="integrations" active={subTab === 'integrations'} className="space-y-5">
+        <Card padding="lg" className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-stone-100 pb-4">
+            <div>
+              <h2 id="cloud-form-heading" className="text-lg font-bold text-stone-900">
+                Conectores Cloud (Google Admin SDK &amp; Microsoft Graph)
+              </h2>
+              <p className="text-xs sm:text-sm text-stone-500">
+                As credenciais são encriptadas com Fernet (AES-256) antes de serem persistidas na
+                base de dados.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!schoolId || loading}
+                onClick={() => setConnectorModalOpen(true)}
+              >
+                Configurar Conector Cloud
+              </Button>
+              <Button
+                type="button"
+                disabled={!schoolId || integrations.length === 0}
+                loading={loading}
+                onClick={handleBatchSync}
+              >
+                Sincronizar Toda a Escola
+              </Button>
+            </div>
           </div>
-          <Button
-            type="button"
-            disabled={!schoolId || integrations.length === 0}
+
+          <ActiveIntegrationsGrid
+            integrations={integrations}
             loading={loading}
-            onClick={handleBatchSync}
-          >
-            Sincronizar Toda a Escola
-          </Button>
-        </div>
+            onTestConnection={handleTestConnection}
+          />
+        </Card>
 
-        <ActiveIntegrationsGrid
-          integrations={integrations}
-          loading={loading}
-          onTestConnection={handleTestConnection}
-        />
+        {ssoMetadata && (
+          <KeycloakSsoCard
+            schoolId={schoolId}
+            ssoMetadata={ssoMetadata}
+            loading={loading}
+            onSetLoading={setLoading}
+            onFeedback={onFeedback}
+          />
+        )}
+      </TabPanel>
 
+      <TabPanel idPrefix="provisioning" tabId="logs" active={subTab === 'logs'}>
+        <ProvisioningLogsTable logs={logs} loading={fetching} onRefresh={loadData} />
+      </TabPanel>
+
+      <Modal
+        open={connectorModalOpen}
+        onClose={() => !loading && setConnectorModalOpen(false)}
+        title="Configurar Google Workspace / Microsoft 365"
+        description="Introduza credenciais sandbox ou JSON/App oficial. Encriptação AES-256 ativa."
+        size="lg"
+      >
         <CloudConnectorForm
           schoolId={schoolId}
           provider={provider}
@@ -221,19 +273,7 @@ export default function ProvisioningTab({ schoolId, onFeedback }: ProvisioningTa
           onChangeMsClientSecret={setMsClientSecret}
           onSubmit={handleSaveIntegration}
         />
-      </Card>
-
-      {ssoMetadata && (
-        <KeycloakSsoCard
-          schoolId={schoolId}
-          ssoMetadata={ssoMetadata}
-          loading={loading}
-          onSetLoading={setLoading}
-          onFeedback={onFeedback}
-        />
-      )}
-
-      <ProvisioningLogsTable logs={logs} loading={fetching} onRefresh={loadData} />
+      </Modal>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { AlertBanner, Card, StatusBadge } from '@/components/ui';
+import { AlertBanner, Card, StatusBadge, TabPanel, Tabs, type TabOption } from '@/components/ui';
 import DnsRecordsTable from './DnsRecordsTable';
 import DnsAoDossierCard from './domains/DnsAoDossierCard';
 import DomainConfigForm from './domains/DomainConfigForm';
@@ -30,6 +30,7 @@ export default function DomainsDNSTab({
   const [dkimKey, setDkimKey] = useState('');
   const [webTarget, setWebTarget] = useState('sites.edulink.ao');
   const [cfAccountId, setCfAccountId] = useState('');
+  const [subTab, setSubTab] = useState<'config' | 'records'>('config');
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(Boolean(schoolId));
 
@@ -153,9 +154,15 @@ export default function DomainsDNSTab({
   };
 
   const nameservers = dossier?.nameservers_to_configure || config?.nameservers || [];
+  const dnsRecords = config?.records || [];
+
+  const tabItems: TabOption<'config' | 'records'>[] = [
+    { id: 'config', label: 'Configuração & Dossiê DNS.AO' },
+    { id: 'records', label: 'Registos DNS', badge: dnsRecords.length },
+  ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {!hasOfficialDomain && (
         <AlertBanner tone="warning">
           <strong>Modo Demonstração ativo:</strong> esta escola ainda utiliza o endereço provisório{' '}
@@ -165,53 +172,66 @@ export default function DomainsDNSTab({
         </AlertBanner>
       )}
 
-      <Card padding="lg" className="space-y-6">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-stone-100 pb-4">
-          <div>
-            <h2 id="dns-form-heading" className="text-lg font-bold text-stone-900">
-              Domínio Oficial (.edu.ao) e DNS
-            </h2>
-            <p className="text-xs sm:text-sm text-stone-500">
-              Gera automaticamente registos Web, MX, SPF combinado, DKIM e DMARC para aprovação no
-              Google Workspace e Microsoft 365.
-            </p>
+      <Tabs
+        items={tabItems}
+        value={subTab}
+        onChange={setSubTab}
+        ariaLabel="Subsecções de domínio oficial e registos DNS"
+        idPrefix="domains-dns"
+        variant="underline"
+      />
+
+      <TabPanel idPrefix="domains-dns" tabId="config" active={subTab === 'config'}>
+        <Card padding="lg" className="space-y-6">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-stone-100 pb-4">
+            <div>
+              <h2 id="dns-form-heading" className="text-lg font-bold text-stone-900">
+                Domínio Oficial (.edu.ao) e DNS
+              </h2>
+              <p className="text-xs sm:text-sm text-stone-500">
+                Gera automaticamente registos Web, MX, SPF combinado, DKIM e DMARC para aprovação no
+                Google Workspace e Microsoft 365.
+              </p>
+            </div>
+            {config && (
+              <StatusBadge tone="brand" size="md" className="self-start">
+                Estado: {config.registrar_status}
+              </StatusBadge>
+            )}
           </div>
-          {config && (
-            <StatusBadge tone="brand" size="md" className="self-start">
-              Estado: {config.registrar_status}
-            </StatusBadge>
-          )}
-        </div>
 
-        <DomainConfigForm
-          schoolId={schoolId}
-          config={config}
-          webTarget={webTarget}
-          cfAccountId={cfAccountId}
-          googleToken={googleToken}
-          msToken={msToken}
-          dkimSelector={dkimSelector}
-          dkimKey={dkimKey}
-          loading={loading}
-          onChangeWebTarget={setWebTarget}
-          onChangeCfAccountId={setCfAccountId}
-          onChangeGoogleToken={setGoogleToken}
-          onChangeMsToken={setMsToken}
-          onChangeDkimSelector={setDkimSelector}
-          onChangeDkimKey={setDkimKey}
-          onSubmit={handleSaveConfig}
-          onRunAction={runAction}
-        />
-
-        {(nameservers.length > 0 || dossier) && (
-          <DnsAoDossierCard
-            nameservers={nameservers}
-            requiredDocuments={dossier?.required_documents}
+          <DomainConfigForm
+            schoolId={schoolId}
+            config={config}
+            webTarget={webTarget}
+            cfAccountId={cfAccountId}
+            googleToken={googleToken}
+            msToken={msToken}
+            dkimSelector={dkimSelector}
+            dkimKey={dkimKey}
+            loading={loading}
+            onChangeWebTarget={setWebTarget}
+            onChangeCfAccountId={setCfAccountId}
+            onChangeGoogleToken={setGoogleToken}
+            onChangeMsToken={setMsToken}
+            onChangeDkimSelector={setDkimSelector}
+            onChangeDkimKey={setDkimKey}
+            onSubmit={handleSaveConfig}
+            onRunAction={runAction}
           />
-        )}
-      </Card>
 
-      <DnsRecordsTable records={config?.records || []} loading={fetching} />
+          {(nameservers.length > 0 || dossier) && (
+            <DnsAoDossierCard
+              nameservers={nameservers}
+              requiredDocuments={dossier?.required_documents}
+            />
+          )}
+        </Card>
+      </TabPanel>
+
+      <TabPanel idPrefix="domains-dns" tabId="records" active={subTab === 'records'}>
+        <DnsRecordsTable records={dnsRecords} loading={fetching} />
+      </TabPanel>
     </div>
   );
 }

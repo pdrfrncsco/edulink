@@ -7,10 +7,11 @@ import type { TutelaType } from './data';
 
 interface RoiCalculatorProps {
   onOpenDemo: (prefillSchool?: string) => void;
+  embedded?: boolean;
 }
 
 /** Interactive Kwanza ROI / "Custo Zero" calculator with accessible range sliders. */
-export default function RoiCalculator({ onOpenDemo }: RoiCalculatorProps) {
+export default function RoiCalculator({ onOpenDemo, embedded = false }: RoiCalculatorProps) {
   const [calcStudents, setCalcStudents] = useState(450);
   const [calcTutela, setCalcTutela] = useState<TutelaType>('MED_K12');
   const [cardFeeAoa, setCardFeeAoa] = useState(1500);
@@ -41,24 +42,23 @@ export default function RoiCalculator({ onOpenDemo }: RoiCalculatorProps) {
     };
   }, [calcStudents, calcTutela, cardFeeAoa]);
 
-  return (
-    <section id="calculadora" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-      <div className="rounded-3xl border border-stone-200/90 bg-white p-6 sm:p-10 shadow-xs grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        <div className="lg:col-span-6 space-y-6">
-          <div className="space-y-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-teal-700">
-              Cálculo por Estudante
-            </span>
-            <h2 className="font-heading text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
-              Simular o custo anual por estudante
-            </h2>
-            <p className="text-sm text-stone-600 leading-relaxed">
-              Ao incluir o cartão escolar e o e-mail institucional na taxa de matrícula ou emissão de
-              cartão, a instituição cobre a anuidade sem pressionar a tesouraria.
-            </p>
-          </div>
+  const content = (
+    <div className="rounded-3xl border border-stone-200/90 bg-stone-50/70 p-6 sm:p-10 shadow-xs grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <div className="lg:col-span-6 space-y-6">
+        <div className="space-y-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-teal-700">
+            Cálculo por Estudante
+          </span>
+          <h3 className="font-heading text-xl sm:text-2xl font-bold text-stone-900 tracking-tight">
+            Simular o custo anual por estudante
+          </h3>
+          <p className="text-sm text-stone-600 leading-relaxed">
+            Ao incluir o cartão escolar e o e-mail institucional na taxa de matrícula ou emissão de
+            cartão, a instituição cobre a anuidade sem pressionar a tesouraria.
+          </p>
+        </div>
 
-          <div className="space-y-5 bg-stone-50 rounded-2xl p-5 border border-stone-200">
+        <div className="space-y-5 bg-white rounded-2xl p-5 border border-stone-200">
             <div>
               <div className="flex justify-between text-xs font-bold text-stone-800 mb-1.5">
                 <label htmlFor="calc-students">Número de Estudantes Ativos</label>
@@ -218,6 +218,15 @@ export default function RoiCalculator({ onOpenDemo }: RoiCalculatorProps) {
           </div>
         </div>
       </div>
+  );
+
+  if (embedded) {
+    return content;
+  }
+
+  return (
+    <section id="calculadora" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      {content}
     </section>
   );
 }

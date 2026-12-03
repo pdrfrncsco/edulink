@@ -1,13 +1,9 @@
 'use client';
 
 import React from 'react';
-import { ArrowRight, Building2 } from 'lucide-react';
+import { ArrowRight, Building2, CheckCircle2, Clock } from 'lucide-react';
 import { Button, Card, EmptyState, StatusBadge } from '@/components/ui';
-import { STAGE_META, type SectionKey } from './navigation';
-import AccreditationReadinessCard from './onboarding/AccreditationReadinessCard';
-import SchoolDocumentsPanel from './onboarding/SchoolDocumentsPanel';
-import SchoolLogoCard from './onboarding/SchoolLogoCard';
-import SchoolSiteContentCard from './onboarding/SchoolSiteContentCard';
+import { resolveEffectiveHost, STAGE_META, type SectionKey } from './navigation';
 import type { FeedbackState, School, SetupStage } from './types';
 
 interface SchoolOverviewPanelProps {
@@ -18,28 +14,31 @@ interface SchoolOverviewPanelProps {
   onSchoolUpdated: () => void | Promise<void>;
 }
 
-/** School activation overview metrics and 4-step turnkey pipeline panel. */
+/**
+ * Focused executive activation overview showing 4 core KPIs, the 4-step institutional
+ * setup pipeline, and prioritized next actions linking directly to dedicated task tabs.
+ */
 export default function SchoolOverviewPanel({
   activeSchool,
   isPlatformAdmin,
   onNavigate,
-  onFeedback,
-  onSchoolUpdated,
 }: SchoolOverviewPanelProps) {
   if (!activeSchool) {
     return (
-      <EmptyState
-        icon={<Building2 className="h-5 w-5" aria-hidden="true" />}
-        title="Nenhuma instituição selecionada"
-        description="Selecione uma escola na barra superior ou crie uma nova instituição no Wizard de Onboarding."
-        action={
-          isPlatformAdmin ? (
-            <Button type="button" size="sm" onClick={() => onNavigate('onboarding')}>
-              Registar Nova Escola
-            </Button>
-          ) : undefined
-        }
-      />
+      <Card padding="lg">
+        <EmptyState
+          icon={<Building2 className="h-5 w-5" />}
+          title="Nenhuma instituição selecionada"
+          description="Crie uma instituição no Onboarding ou selecione uma escola existente para acompanhar métricas e ativações."
+          action={
+            isPlatformAdmin ? (
+              <Button size="sm" onClick={() => onNavigate('onboarding')}>
+                Abrir Onboarding
+              </Button>
+            ) : undefined
+          }
+        />
+      </Card>
     );
   }
 
@@ -76,26 +75,72 @@ export default function SchoolOverviewPanel({
     },
   ];
 
+  const docsCount = activeSchool.documents_uploaded_count ?? 0;
+  const studentsCount = activeSchool.total_students ?? 0;
+  const effectiveHost = resolveEffectiveHost(activeSchool);
+
+  const nextActions: {
+    title: string;
+    detail: string;
+    actionLabel: string;
+    target: SectionKey;
+    done: boolean;
+  }[] = [
+    {
+      title: 'Logótipo, Site Público e Documentos Legais',
+      detail: `${docsCount}/4 documentos submetidos · Host atual: ${effectiveHost || 'em configuração'}`,
+      actionLabel: 'Abrir Site, Logótipo & Docs',
+      target: 'identity_site',
+      done: docsCount >= 4 && Boolean(activeSchool.logo_url),
+    },
+    {
+      title: 'Registo e Apontamento DNS (.edu.ao)',
+      detail: activeSchool.domain
+        ? `Domínio institucional: ${activeSchool.domain}`
+        : 'Subdomínio SaaS ativo apenas para pré-visualização comercial',
+      actionLabel: 'Configurar Domínio',
+      target: 'domains',
+      done: activeSchool.dns_status === 'APPROVED',
+    },
+    {
+      title: 'Directório de Alunos e Docentes',
+      detail: `${studentsCount} estudantes e ${activeSchool.total_teachers ?? 0} docentes registados`,
+      actionLabel: 'Gerir Alunos & CSV',
+      target: 'directory',
+      done: studentsCount > 0,
+    },
+    {
+      title: 'Dossiê e Consentimentos Lei n.º 22/11 (APD)',
+      detail: activeSchool.apd_notified
+        ? `Dossiê ${activeSchool.apd_dossier_number || 'notificado'}`
+        : 'Dossiê de proteção de dados ainda por concluir',
+      actionLabel: 'Abrir Conformidade APD',
+      target: 'compliance',
+      done: Boolean(activeSchool.apd_notified),
+    },
+  ];
+
   return (
-    <div className="space-y-5">
-      {/* Key Metrics */}
+    <div className="space-y-6">
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <Card padding="sm">
-          <span className="text-[11px] font-semibold uppercase text-stone-500">Estudantes Ativos</span>
-          <p className="text-2xl font-bold text-stone-900 mt-1">
-            {activeSchool.total_students ?? 0}
-          </p>
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+            Estudantes Ativos
+          </span>
+          <p className="text-2xl font-bold tabular-nums text-stone-900 mt-1">{studentsCount}</p>
           <button
             type="button"
             onClick={() => onNavigate('directory')}
-            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
+            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900"
           >
-            Gerir ou importar CSV <ArrowRight className="h-3 w-3" aria-hidden="true" />
+            Gerir directório <ArrowRight className="h-3 w-3" aria-hidden="true" />
           </button>
         </Card>
 
         <Card padding="sm">
-          <span className="text-[11px] font-semibold uppercase text-stone-500">Docentes</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+            Docentes
+          </span>
           <p className="text-2xl font-bold tabular-nums text-stone-900 mt-1">
             {activeSchool.total_teachers ?? 0}
           </p>
@@ -107,17 +152,23 @@ export default function SchoolOverviewPanel({
         </Card>
 
         <Card padding="sm">
-          <span className="text-[11px] font-semibold uppercase text-stone-500">Dossiê Documental</span>
-          <p className="text-2xl font-bold tabular-nums text-stone-900 mt-1">
-            {activeSchool.documents_uploaded_count ?? 0} / 4
-          </p>
-          <span className="mt-2 block text-[11px] text-stone-500 truncate">
-            NIF <span className="font-mono">{activeSchool.nif}</span> · {activeSchool.alvara_med_mescti}
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+            Dossiê Documental
           </span>
+          <p className="text-2xl font-bold tabular-nums text-stone-900 mt-1">{docsCount} / 4</p>
+          <button
+            type="button"
+            onClick={() => onNavigate('identity_site')}
+            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900"
+          >
+            Site, Logótipo & Docs <ArrowRight className="h-3 w-3" aria-hidden="true" />
+          </button>
         </Card>
 
         <Card padding="sm">
-          <span className="text-[11px] font-semibold uppercase text-stone-500">Conformidade APD</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+            Conformidade APD
+          </span>
           <div className="mt-1.5">
             <StatusBadge tone={activeSchool.apd_notified ? 'success' : 'warning'} size="md" dot>
               {activeSchool.apd_notified ? 'Notificado' : 'Pendente'}
@@ -126,7 +177,7 @@ export default function SchoolOverviewPanel({
           <button
             type="button"
             onClick={() => onNavigate('compliance')}
-            className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
+            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900"
           >
             {activeSchool.apd_dossier_number
               ? `Dossiê ${activeSchool.apd_dossier_number}`
@@ -136,29 +187,28 @@ export default function SchoolOverviewPanel({
         </Card>
       </div>
 
-      {/* Institutional Digital Activation Pipeline */}
       <Card padding="md" className="space-y-4">
-        <div>
-          <h2 className="font-heading text-sm font-bold tracking-tight text-stone-900">
-            Estado de Ativação Institucional
-          </h2>
-          <p className="text-xs text-stone-500">
-            Acompanhamento das acreditações oficiais geridas em nome de {activeSchool.name}.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-heading text-sm font-bold tracking-tight text-stone-900">
+              Estado de Ativação Institucional
+            </h2>
+            <p className="text-xs text-stone-500">
+              Acompanhamento das acreditações oficiais geridas em nome de {activeSchool.name}.
+            </p>
+          </div>
+          <span className="text-[11px] text-stone-500">
+            NIF <span className="font-mono text-stone-700">{activeSchool.nif}</span>
+          </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
           {pipelineCards.map((card) => {
             const meta = STAGE_META[card.stage] || STAGE_META.NOT_STARTED;
             return (
-              <Card
-                key={card.title}
-                variant="muted"
-                padding="sm"
-                className="rounded-xl flex flex-col justify-between gap-3"
-              >
-                <div className="space-y-2">
-                  <p className="text-xs font-bold text-stone-900">{card.title}</p>
+              <Card key={card.title} variant="muted" padding="sm" className="flex flex-col justify-between gap-3">
+                <div className="space-y-1.5">
+                  <span className="text-xs font-semibold text-stone-900 block">{card.title}</span>
                   <StatusBadge tone={meta.tone} dot>
                     {meta.label}
                   </StatusBadge>
@@ -166,7 +216,7 @@ export default function SchoolOverviewPanel({
                 <button
                   type="button"
                   onClick={() => onNavigate(card.target)}
-                  className="inline-flex items-center gap-1 text-left text-xs font-semibold text-teal-800 hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900 text-left"
                 >
                   {card.actionLabel} <ArrowRight className="h-3 w-3" aria-hidden="true" />
                 </button>
@@ -176,28 +226,43 @@ export default function SchoolOverviewPanel({
         </div>
       </Card>
 
-      <SchoolLogoCard
-        school={activeSchool}
-        onFeedback={onFeedback}
-        onSchoolUpdated={onSchoolUpdated}
-      />
+      <Card padding="md" className="space-y-3">
+        <div>
+          <h2 className="font-heading text-sm font-bold tracking-tight text-stone-900">
+            Próximas Ações Recomendadas
+          </h2>
+          <p className="text-xs text-stone-500">
+            Cada etapa abre o separador dedicado para evitar páginas extensas numa só vista.
+          </p>
+        </div>
 
-      <SchoolSiteContentCard
-        school={activeSchool}
-        onFeedback={onFeedback}
-        onSchoolUpdated={onSchoolUpdated}
-      />
-
-      <AccreditationReadinessCard
-        readiness={activeSchool.accreditation_readiness}
-        schoolName={activeSchool.name}
-      />
-
-      <SchoolDocumentsPanel
-        school={activeSchool}
-        onFeedback={onFeedback}
-        onDocumentsUpdated={onSchoolUpdated}
-      />
+        <ul className="divide-y divide-stone-100">
+          {nextActions.map((item) => (
+            <li key={item.title} className="py-3 first:pt-1 last:pb-1 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                {item.done ? (
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                ) : (
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-stone-900">{item.title}</p>
+                  <p className="text-[11px] text-stone-500 truncate">{item.detail}</p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant={item.done ? 'ghost' : 'outline'}
+                onClick={() => onNavigate(item.target)}
+                rightIcon={<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                {item.actionLabel}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </Card>
     </div>
   );
 }

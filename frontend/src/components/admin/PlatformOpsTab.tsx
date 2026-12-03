@@ -1,26 +1,18 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Card } from '@/components/ui';
+import { Activity, Building2, Inbox, ShieldCheck, SlidersHorizontal } from 'lucide-react';
+import { Button, Card, SlideOverDrawer, TabPanel, Tabs, type TabOption } from '@/components/ui';
 import { useIsLocalHost } from '@/lib/useIsLocalHost';
+import { getSubTabFromUrl, syncSubTabToUrl } from './navigation';
 import OpsAuditLogPanel from './ops/OpsAuditLogPanel';
 import OpsDemoLeadsPanel from './ops/OpsDemoLeadsPanel';
 import OpsProfilesTable from './ops/OpsProfilesTable';
 import OpsSchoolInspector from './ops/OpsSchoolInspector';
 import OpsSchoolsTable from './ops/OpsSchoolsTable';
 import OpsTelemetryPanel from './ops/OpsTelemetryPanel';
-import {
-  AdminUserProfile,
-  apiJson,
-  AuditLogItem,
-  DemoLeadItem,
-  DemoLeadStatus,
-  FeedbackState,
-  OnboardingDocumentItem,
-  School,
-  SetupStage,
-  SystemHealthSnapshot,
-} from './types';
+import { type OpsSubTab, usePlatformOpsData } from './ops/usePlatformOpsData';
+import type { FeedbackState, School } from './types';
 
 interface PlatformOpsTabProps {
   schools: School[];
@@ -32,7 +24,12 @@ interface PlatformOpsTabProps {
   onFeedback: (fb: FeedbackState | null) => void;
 }
 
-/** Platform Operator Backoffice orchestrating schools, RBAC accounts, telemetry, docs, and leads. */
+const VALID_OPS_TABS: OpsSubTab[] = ['schools', 'profiles', 'leads', 'system'];
+
+/**
+ * Platform Operator Backoffice organized into 4 focused sub-tabs with lazy loading
+ * and a right-docked `SlideOverDrawer` for school dossier review & pipeline flags.
+ */
 export default function PlatformOpsTab({
   schools,
   schoolsLoading = false,
@@ -43,344 +40,243 @@ export default function PlatformOpsTab({
   onFeedback,
 }: PlatformOpsTabProps) {
   const isLocalHostBrowser = useIsLocalHost();
-  const [profiles, setProfiles] = useState<AdminUserProfile[]>([]);
-  const [demoLeads, setDemoLeads] = useState<DemoLeadItem[]>([]);
-  const [leadsPage, setLeadsPage] = useState(1);
-  const [leadsTotal, setLeadsTotal] = useState(0);
-  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
-  const [auditPage, setAuditPage] = useState(1);
-  const [auditTotal, setAuditTotal] = useState(0);
-  const [systemHealth, setSystemHealth] = useState<SystemHealthSnapshot | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [fetchingProfiles, setFetchingProfiles] = useState(true);
-  const [fetchingLeads, setFetchingLeads] = useState(true);
-  const [fetchingAuditLogs, setFetchingAuditLogs] = useState(true);
-  const [fetchingHealth, setFetchingHealth] = useState(true);
-  const [fetchingDocs, setFetchingDocs] = useState(false);
-  const [documents, setDocuments] = useState<OnboardingDocumentItem[]>([]);
-
-  const selectedSchool = schools.find((s) => s.id === selectedSchoolId) || null;
-
-  const loadProfiles = async () => {
-    setFetchingProfiles(true);
-    try {
-      const data = await apiJson<{ results?: AdminUserProfile[] } | AdminUserProfile[]>(
-        '/auth/profiles/'
-      );
-      setProfiles(Array.isArray(data) ? data : data.results || []);
-    } catch (err: any) {
-      onFeedback({
-        type: 'error',
-        message: err.message || 'Erro ao carregar contas da plataforma.',
-      });
-    } finally {
-      setFetchingProfiles(false);
-    }
-  };
-
-  const loadDemoLeads = async (nextPage = leadsPage) => {
-    setFetchingLeads(true);
-    try {
-      const data = await apiJson<{ count?: number; results?: DemoLeadItem[] } | DemoLeadItem[]>(
-        `/tenants/demo-leads/?page=${nextPage}`
-      );
-      if (Array.isArray(data)) {
-        setDemoLeads(data);
-        setLeadsTotal(data.length);
-      } else {
-        const rows = data.results || [];
-        setDemoLeads(rows);
-        setLeadsTotal(data.count ?? rows.length);
-      }
-      setLeadsPage(nextPage);
-    } catch {
-      setDemoLeads([]);
-    } finally {
-      setFetchingLeads(false);
-    }
-  };
-
-  const loadAuditLogs = async (nextPage = auditPage) => {
-    setFetchingAuditLogs(true);
-    try {
-      const data = await apiJson<{ count?: number; results?: AuditLogItem[] } | AuditLogItem[]>(
-        `/tenants/audit-logs/?page=${nextPage}`
-      );
-      if (Array.isArray(data)) {
-        setAuditLogs(data);
-        setAuditTotal(data.length);
-      } else {
-        const rows = data.results || [];
-        setAuditLogs(rows);
-        setAuditTotal(data.count ?? rows.length);
-      }
-      setAuditPage(nextPage);
-    } catch {
-      setAuditLogs([]);
-    } finally {
-      setFetchingAuditLogs(false);
-    }
-  };
-
-  const loadSystemHealth = async () => {
-    setFetchingHealth(true);
-    try {
-      const data = await apiJson<SystemHealthSnapshot>('/tenants/system-health/');
-      setSystemHealth(data);
-    } catch {
-      setSystemHealth(null);
-    } finally {
-      setFetchingHealth(false);
-    }
-  };
-
-  const loadSchoolDocuments = async (schoolIdToLoad: string) => {
-    if (!schoolIdToLoad) {
-      setDocuments([]);
-      setFetchingDocs(false);
-      return;
-    }
-    setFetchingDocs(true);
-    try {
-      const docs = await apiJson<OnboardingDocumentItem[]>(
-        `/tenants/${schoolIdToLoad}/documents/`
-      );
-      setDocuments(Array.isArray(docs) ? docs : []);
-    } catch {
-      setDocuments([]);
-    } finally {
-      setFetchingDocs(false);
-    }
-  };
+  const [opsTab, setOpsTab] = useState<OpsSubTab>('schools');
+  const [inspectorOpen, setInspectorOpen] = useState(false);
 
   useEffect(() => {
-    loadProfiles();
-    loadDemoLeads();
-    loadAuditLogs();
-    loadSystemHealth();
+    const requested = getSubTabFromUrl('opstab');
+    if (requested && VALID_OPS_TABS.includes(requested as OpsSubTab)) {
+      setOpsTab(requested as OpsSubTab);
+    }
   }, []);
 
-  useEffect(() => {
-    if (selectedSchool) {
-      loadSchoolDocuments(selectedSchool.id);
-    } else {
-      setDocuments([]);
-    }
-  }, [selectedSchoolId, schools]);
-
-  const handleReviewDocument = async (
-    doc: OnboardingDocumentItem,
-    decision: 'APPROVED' | 'REJECTED',
-    notes: string
-  ) => {
-    if (!selectedSchool) return;
-    setBusyId(doc.id);
-    onFeedback(null);
-    try {
-      await apiJson(`/tenants/${selectedSchool.id}/documents/${doc.id}/review/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: decision, review_notes: notes }),
-      });
-      onFeedback({
-        type: 'success',
-        message: `Documento "${doc.doc_type_label}" marcado como ${
-          decision === 'APPROVED' ? 'Validado' : 'Rejeitado'
-        }.`,
-      });
-      await loadSchoolDocuments(selectedSchool.id);
-      onSchoolsUpdated();
-    } catch (err: any) {
-      onFeedback({ type: 'error', message: err.message });
-    } finally {
-      setBusyId(null);
-    }
+  const handleSelectOpsTab = (next: OpsSubTab) => {
+    setOpsTab(next);
+    syncSubTabToUrl(next, 'opstab');
   };
 
-  const handleSaveSchoolPipeline = async (payload: {
-    domain: string | null;
-    dns_status: SetupStage;
-    google_status: SetupStage;
-    microsoft_status: SetupStage;
-    canva_status: SetupStage;
-    enable_erp_sync: boolean;
-    enable_benefits_club: boolean;
-    enable_online_payments: boolean;
-  }) => {
-    if (!selectedSchool) return;
-    setBusyId(selectedSchool.id);
-    onFeedback(null);
-    try {
-      await apiJson(`/tenants/schools/${selectedSchool.id}/`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      onFeedback({
-        type: 'success',
-        message: `Pipeline, domínio e feature flags de ${selectedSchool.name} atualizados.`,
-      });
-      onSchoolsUpdated();
-    } catch (err: any) {
-      onFeedback({ type: 'error', message: err.message });
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleToggleSchoolActive = async (school: School) => {
-    setBusyId(school.id);
-    onFeedback(null);
-    try {
-      const res = await apiJson<{ message: string; is_active: boolean }>(
-        `/tenants/schools/${school.id}/toggle_active/`,
-        { method: 'POST' }
-      );
-      onFeedback({ type: 'success', message: res.message });
-      onSchoolsUpdated();
-    } catch (err: any) {
-      onFeedback({ type: 'error', message: err.message });
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleUpdateProfile = async (
-    profile: AdminUserProfile,
-    patch: Partial<{ role: AdminUserProfile['role']; school: string | null; user_is_active: boolean }>
-  ) => {
-    setBusyId(profile.id);
-    onFeedback(null);
-    try {
-      await apiJson(`/auth/profiles/${profile.id}/`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(patch),
-      });
-      onFeedback({
-        type: 'success',
-        message: `Perfil de ${profile.email} atualizado com sucesso.`,
-      });
-      await loadProfiles();
-    } catch (err: any) {
-      onFeedback({ type: 'error', message: err.message });
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleUpdateLeadStatus = async (lead: DemoLeadItem, status: DemoLeadStatus) => {
-    setBusyId(lead.id);
-    onFeedback(null);
-    try {
-      await apiJson(`/tenants/demo-leads/${lead.id}/`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status }),
-      });
-      onFeedback({
-        type: 'success',
-        message: `Estado comercial de ${lead.school_name} atualizado.`,
-      });
-      await loadDemoLeads();
-    } catch (err: any) {
-      onFeedback({ type: 'error', message: err.message });
-    } finally {
-      setBusyId(null);
-    }
-  };
+  const selectedSchool = schools.find((s) => s.id === selectedSchoolId) || null;
+  const ops = usePlatformOpsData({
+    activeTab: opsTab,
+    selectedSchool,
+    inspectorOpen,
+    onSchoolsUpdated,
+    onFeedback,
+  });
 
   const activeSchoolsCount = schools.filter((s) => s.is_active).length;
+  const officialDomainCount = schools.filter((s) => Boolean(s.domain)).length;
+  const apdCompliantCount = schools.filter((s) => Boolean(s.apd_notified)).length;
+
+  const secretaryCount = ops.profiles.filter((p) => p.role === 'SCHOOL_SECRETARY').length;
+  const globalAdminsCount = ops.profiles.filter((p) => p.role === 'PLATFORM_ADMIN').length;
+
+  const tabItems: TabOption<OpsSubTab>[] = [
+    {
+      id: 'schools',
+      label: 'Escolas & Inspeção',
+      badge: schools.length,
+      icon: <Building2 className="h-3.5 w-3.5" aria-hidden="true" />,
+    },
+    {
+      id: 'profiles',
+      label: 'Contas & RBAC',
+      badge: ops.profiles.length > 0 ? ops.profiles.length : undefined,
+      icon: <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />,
+    },
+    {
+      id: 'leads',
+      label: 'Pedidos Demo',
+      badge: ops.leadsTotal > 0 ? ops.leadsTotal : undefined,
+      icon: <Inbox className="h-3.5 w-3.5" aria-hidden="true" />,
+    },
+    {
+      id: 'system',
+      label: 'Saúde & Auditoria',
+      icon: <Activity className="h-3.5 w-3.5" aria-hidden="true" />,
+    },
+  ];
+
+  const handleInspectSchool = (school: School) => {
+    onSelectSchool(school.id);
+    setInspectorOpen(true);
+  };
 
   return (
-    <div className="space-y-6">
-      <OpsTelemetryPanel
-        health={systemHealth}
-        loading={fetchingHealth}
-        onRefresh={loadSystemHealth}
-      />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Tabs
+          items={tabItems}
+          value={opsTab}
+          onChange={handleSelectOpsTab}
+          ariaLabel="Subsecções operacionais do backoffice EduLink"
+          idPrefix="platform-ops"
+          variant="pills"
+        />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card padding="sm">
-          <p className="text-xs font-semibold uppercase text-stone-500">Escolas Registadas</p>
-          <p className="mt-1 text-2xl font-bold text-stone-900">
-            {schools.length}{' '}
-            <span className="text-xs font-semibold text-emerald-700">
-              ({activeSchoolsCount} ativas)
-            </span>
-          </p>
-        </Card>
-        <Card padding="sm">
-          <p className="text-xs font-semibold uppercase text-stone-500">Contas de Secretaria</p>
-          <p className="mt-1 text-2xl font-bold text-stone-900">
-            {profiles.filter((p) => p.role === 'SCHOOL_SECRETARY').length}
-          </p>
-        </Card>
-        <Card padding="sm">
-          <p className="text-xs font-semibold uppercase text-stone-500">Administradores Globais</p>
-          <p className="mt-1 text-2xl font-bold text-stone-900">
-            {profiles.filter((p) => p.role === 'PLATFORM_ADMIN').length}
-          </p>
-        </Card>
+        {selectedSchool && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => setInspectorOpen(true)}
+          >
+            Inspecionar: {selectedSchool.name}
+          </Button>
+        )}
       </div>
 
-      <OpsSchoolsTable
-        schools={schools}
-        selectedSchoolId={selectedSchoolId}
-        isLocalHostBrowser={isLocalHostBrowser}
-        busyId={busyId}
-        loading={schoolsLoading}
-        onSelectSchool={onSelectSchool}
-        onOperateSchool={onOperateSchool}
-        onToggleSchoolActive={handleToggleSchoolActive}
-      />
+      <TabPanel idPrefix="platform-ops" tabId="schools" active={opsTab === 'schools'} className="space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Card padding="sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+              Escolas Registadas
+            </p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-stone-900">
+              {schools.length}{' '}
+              <span className="text-xs font-semibold text-emerald-700">
+                ({activeSchoolsCount} ativas)
+              </span>
+            </p>
+          </Card>
+          <Card padding="sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+              Domínios .edu.ao Ativos
+            </p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-stone-900">
+              {officialDomainCount}{' '}
+              <span className="text-xs font-normal text-stone-500">
+                de {schools.length}
+              </span>
+            </p>
+          </Card>
+          <Card padding="sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+              Conformidade APD
+            </p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-stone-900">
+              {apdCompliantCount}{' '}
+              <span className="text-xs font-normal text-stone-500">
+                notificadas
+              </span>
+            </p>
+          </Card>
+        </div>
 
-      <OpsProfilesTable
-        profiles={profiles}
-        schools={schools}
-        busyId={busyId}
-        loading={fetchingProfiles}
-        onRefresh={loadProfiles}
-        onUpdateProfile={handleUpdateProfile}
-      />
-
-      {selectedSchool && (
-        <OpsSchoolInspector
-          selectedSchool={selectedSchool}
-          documents={documents}
-          busyId={busyId}
-          loadingDocs={fetchingDocs}
-          onReviewDocument={handleReviewDocument}
-          onSavePipeline={handleSaveSchoolPipeline}
-          onOpenDocError={(message) => onFeedback({ type: 'error', message })}
+        <OpsSchoolsTable
+          schools={schools}
+          selectedSchoolId={selectedSchoolId}
+          isLocalHostBrowser={isLocalHostBrowser}
+          busyId={ops.busyId}
+          loading={schoolsLoading}
+          onSelectSchool={onSelectSchool}
+          onOperateSchool={onOperateSchool}
+          onInspectSchool={handleInspectSchool}
+          onToggleSchoolActive={ops.handleToggleSchoolActive}
         />
-      )}
+      </TabPanel>
 
-      <OpsDemoLeadsPanel
-        leads={demoLeads}
-        pagination={{
-          page: leadsPage,
-          pageSize: 50,
-          totalCount: leadsTotal,
-          onPageChange: (nextPage) => loadDemoLeads(nextPage),
-        }}
-        busyId={busyId}
-        loading={fetchingLeads}
-        onRefresh={() => loadDemoLeads(leadsPage)}
-        onUpdateStatus={handleUpdateLeadStatus}
-      />
+      <TabPanel idPrefix="platform-ops" tabId="profiles" active={opsTab === 'profiles'} className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Card padding="sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+              Contas de Secretaria
+            </p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-stone-900">{secretaryCount}</p>
+          </Card>
+          <Card padding="sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+              Administradores Globais
+            </p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-stone-900">{globalAdminsCount}</p>
+          </Card>
+        </div>
 
-      <OpsAuditLogPanel
-        logs={auditLogs}
-        pagination={{
-          page: auditPage,
-          pageSize: 50,
-          totalCount: auditTotal,
-          onPageChange: (nextPage) => loadAuditLogs(nextPage),
-        }}
-        loading={fetchingAuditLogs}
-        onRefresh={() => loadAuditLogs(auditPage)}
-      />
+        <OpsProfilesTable
+          profiles={ops.profiles}
+          schools={schools}
+          busyId={ops.busyId}
+          loading={ops.fetchingProfiles}
+          onRefresh={ops.loadProfiles}
+          onUpdateProfile={ops.handleUpdateProfile}
+        />
+      </TabPanel>
+
+      <TabPanel idPrefix="platform-ops" tabId="leads" active={opsTab === 'leads'}>
+        <OpsDemoLeadsPanel
+          leads={ops.demoLeads}
+          pagination={{
+            page: ops.leadsPage,
+            pageSize: 50,
+            totalCount: ops.leadsTotal,
+            onPageChange: (nextPage) => ops.loadDemoLeads(nextPage),
+          }}
+          busyId={ops.busyId}
+          loading={ops.fetchingLeads}
+          onRefresh={() => ops.loadDemoLeads(ops.leadsPage)}
+          onUpdateStatus={ops.handleUpdateLeadStatus}
+        />
+      </TabPanel>
+
+      <TabPanel idPrefix="platform-ops" tabId="system" active={opsTab === 'system'} className="space-y-5">
+        <OpsTelemetryPanel
+          health={ops.systemHealth}
+          loading={ops.fetchingHealth}
+          onRefresh={ops.loadSystemHealth}
+        />
+        <OpsAuditLogPanel
+          logs={ops.auditLogs}
+          pagination={{
+            page: ops.auditPage,
+            pageSize: 50,
+            totalCount: ops.auditTotal,
+            onPageChange: (nextPage) => ops.loadAuditLogs(nextPage),
+          }}
+          loading={ops.fetchingAuditLogs}
+          onRefresh={() => ops.loadAuditLogs(ops.auditPage)}
+        />
+      </TabPanel>
+
+      <SlideOverDrawer
+        open={Boolean(inspectorOpen && selectedSchool)}
+        onClose={() => setInspectorOpen(false)}
+        eyebrow="Inspecção Institucional"
+        title={selectedSchool?.name || 'Inspecionar Escola'}
+        description={
+          selectedSchool
+            ? `${selectedSchool.province} · ${selectedSchool.domain || 'Subdomínio de pré-visualização'}`
+            : undefined
+        }
+        size="xl"
+        headerActions={
+          selectedSchool && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setInspectorOpen(false);
+                onOperateSchool(selectedSchool.id);
+              }}
+            >
+              Abrir Painel Escolar
+            </Button>
+          )
+        }
+      >
+        {selectedSchool && (
+          <OpsSchoolInspector
+            selectedSchool={selectedSchool}
+            documents={ops.documents}
+            busyId={ops.busyId}
+            loadingDocs={ops.fetchingDocs}
+            onReviewDocument={ops.handleReviewDocument}
+            onSavePipeline={ops.handleSaveSchoolPipeline}
+            onOpenDocError={(message) => onFeedback({ type: 'error', message })}
+          />
+        )}
+      </SlideOverDrawer>
     </div>
   );
 }

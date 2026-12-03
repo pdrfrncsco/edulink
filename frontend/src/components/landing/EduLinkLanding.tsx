@@ -17,8 +17,7 @@ import HeroSimulator from './HeroSimulator';
 import LandingHero from './LandingHero';
 import LandingNavbar from './LandingNavbar';
 import PersonaTabs from './PersonaTabs';
-import PricingSection from './PricingSection';
-import RoiCalculator from './RoiCalculator';
+import PlansAndCostSection from './PlansAndCostSection';
 import ShowcaseLogoStrip from './ShowcaseLogoStrip';
 
 /** Commercial landing page composed from modular accessible sections. */
@@ -58,9 +57,9 @@ export default function EduLinkLanding() {
         />
 
         {/* 4 Core Barriers Eliminated */}
-        <section className="bg-stone-900 text-stone-100 py-10">
+        <section className="bg-stone-900 text-stone-100 py-8">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {PROBLEM_HIGHLIGHTS.map((item) => (
                 <div key={item.tag} className="space-y-1.5 border-l-2 border-teal-500 pl-4">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-teal-400">
@@ -79,7 +78,7 @@ export default function EduLinkLanding() {
         <PersonaTabs />
 
         {/* 4-Step Activation Process */}
-        <section id="como-funciona" className="bg-white border-y border-stone-200/90 py-16">
+        <section id="como-funciona" className="bg-white border-t border-stone-200/90 py-12">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
             <div className="max-w-2xl space-y-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-teal-700">
@@ -118,9 +117,7 @@ export default function EduLinkLanding() {
           </div>
         </section>
 
-        <RoiCalculator onOpenDemo={openDemoWithContext} />
-
-        <PricingSection onOpenDemo={openDemoWithContext} />
+        <PlansAndCostSection onOpenDemo={openDemoWithContext} />
 
         <FaqAccordion />
 

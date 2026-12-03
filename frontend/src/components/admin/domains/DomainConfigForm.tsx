@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Button, FormField, Input } from '@/components/ui';
+import { Button, DisclosurePanel, FormField, Input } from '@/components/ui';
 import type { DomainConfig } from '../types';
 
 interface DomainConfigFormProps {
@@ -67,92 +67,105 @@ export default function DomainConfigForm({
         )}
       </FormField>
 
-      <FormField id="dns-cf-account" label="Cloudflare Account ID (opcional em Sandbox)">
-        {({ id, describedBy, invalid }) => (
-          <Input
-            id={id}
-            name="cloudflare_account_id"
-            mono
-            invalid={invalid}
-            aria-describedby={describedBy}
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            value={cfAccountId}
-            onChange={(e) => onChangeCfAccountId(e.target.value)}
-          />
-        )}
-      </FormField>
+      <DisclosurePanel
+        title="Parâmetros DNS técnicos (Cloudflare, TXT e DKIM)"
+        subtitle="Token de verificação Google/Microsoft, Account ID Cloudflare e seletor DKIM."
+        badge={googleToken || msToken || cfAccountId ? 'Configurado' : 'Opcional'}
+        className="md:col-span-2"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <FormField id="dns-cf-account" label="Cloudflare Account ID (opcional em Sandbox)">
+            {({ id, describedBy, invalid }) => (
+              <Input
+                id={id}
+                name="cloudflare_account_id"
+                mono
+                invalid={invalid}
+                aria-describedby={describedBy}
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={cfAccountId}
+                onChange={(e) => onChangeCfAccountId(e.target.value)}
+              />
+            )}
+          </FormField>
 
-      <FormField id="dns-google-verify" label="Token TXT Google Verification">
-        {({ id, describedBy, invalid }) => (
-          <Input
-            id={id}
-            name="google_verification_token"
-            mono
-            invalid={invalid}
-            aria-describedby={describedBy}
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            placeholder="google-site-verification=..."
-            value={googleToken}
-            onChange={(e) => onChangeGoogleToken(e.target.value)}
-          />
-        )}
-      </FormField>
+          <FormField id="dns-google-verify" label="Token TXT Google Verification">
+            {({ id, describedBy, invalid }) => (
+              <Input
+                id={id}
+                name="google_verification_token"
+                mono
+                invalid={invalid}
+                aria-describedby={describedBy}
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="google-site-verification=..."
+                value={googleToken}
+                onChange={(e) => onChangeGoogleToken(e.target.value)}
+              />
+            )}
+          </FormField>
 
-      <FormField id="dns-ms-verify" label="Token TXT Microsoft Verification">
-        {({ id, describedBy, invalid }) => (
-          <Input
-            id={id}
-            name="microsoft_verification_token"
-            mono
-            invalid={invalid}
-            aria-describedby={describedBy}
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            placeholder="MS=ms12345678"
-            value={msToken}
-            onChange={(e) => onChangeMsToken(e.target.value)}
-          />
-        )}
-      </FormField>
+          <FormField id="dns-ms-verify" label="Token TXT Microsoft Verification">
+            {({ id, describedBy, invalid }) => (
+              <Input
+                id={id}
+                name="microsoft_verification_token"
+                mono
+                invalid={invalid}
+                aria-describedby={describedBy}
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="MS=ms12345678"
+                value={msToken}
+                onChange={(e) => onChangeMsToken(e.target.value)}
+              />
+            )}
+          </FormField>
 
-      <FormField id="dns-dkim-selector" label="Seletor DKIM">
-        {({ id, describedBy, invalid }) => (
-          <Input
-            id={id}
-            name="dkim_selector"
-            mono
-            invalid={invalid}
-            aria-describedby={describedBy}
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            value={dkimSelector}
-            onChange={(e) => onChangeDkimSelector(e.target.value)}
-          />
-        )}
-      </FormField>
+          <FormField id="dns-dkim-selector" label="Seletor DKIM">
+            {({ id, describedBy, invalid }) => (
+              <Input
+                id={id}
+                name="dkim_selector"
+                mono
+                invalid={invalid}
+                aria-describedby={describedBy}
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={dkimSelector}
+                onChange={(e) => onChangeDkimSelector(e.target.value)}
+              />
+            )}
+          </FormField>
 
-      <FormField id="dns-dkim-key" label="Chave Pública DKIM (opcional)">
-        {({ id, describedBy, invalid }) => (
-          <Input
-            id={id}
-            name="dkim_public_key"
-            mono
-            invalid={invalid}
-            aria-describedby={describedBy}
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            value={dkimKey}
-            onChange={(e) => onChangeDkimKey(e.target.value)}
-          />
-        )}
-      </FormField>
+          <FormField
+            id="dns-dkim-key"
+            label="Chave Pública DKIM (opcional)"
+            className="md:col-span-2"
+          >
+            {({ id, describedBy, invalid }) => (
+              <Input
+                id={id}
+                name="dkim_public_key"
+                mono
+                invalid={invalid}
+                aria-describedby={describedBy}
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={dkimKey}
+                onChange={(e) => onChangeDkimKey(e.target.value)}
+              />
+            )}
+          </FormField>
+        </div>
+      </DisclosurePanel>
 
       <div className="md:col-span-2 flex flex-wrap gap-3 justify-between pt-2">
         <div className="flex flex-wrap gap-2">

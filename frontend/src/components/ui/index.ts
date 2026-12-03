@@ -16,6 +16,8 @@ export {
 } from './Card';
 export { AlertBanner, type AlertBannerProps, type AlertTone } from './AlertBanner';
 export { Modal, ConfirmModal, type ModalProps, type ModalSize, type ConfirmModalProps } from './Modal';
+export { SlideOverDrawer, type SlideOverDrawerProps, type DrawerSize } from './SlideOverDrawer';
+export { DisclosurePanel, type DisclosurePanelProps } from './DisclosurePanel';
 export { Skeleton, SkeletonCard, type SkeletonProps } from './Skeleton';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { DataTable, type DataTableProps, type DataTableColumn, type DataTablePagination } from './DataTable';

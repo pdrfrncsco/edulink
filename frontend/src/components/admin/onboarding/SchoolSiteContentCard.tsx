@@ -34,7 +34,7 @@ export default function SchoolSiteContentCard({
   const [aboutText, setAboutText] = useState(school.about_text || '');
   const [phone, setPhone] = useState(school.phone || '');
   const [address, setAddress] = useState(school.address || '');
-  const [primaryColor, setPrimaryColor] = useState(school.primary_color || '#0D9488');
+  const [primaryColor, setPrimaryColor] = useState(school.primary_color || '#0F766E');
   const [notices, setNotices] = useState<SchoolNoticeItem[]>(school.public_notices || []);
   const [calendar, setCalendar] = useState<SchoolCalendarItem[]>(school.enrollment_calendar || []);
   const [programs, setPrograms] = useState<SchoolProgramItem[]>(school.academic_programs || []);
@@ -44,7 +44,7 @@ export default function SchoolSiteContentCard({
     setAboutText(school.about_text || '');
     setPhone(school.phone || '');
     setAddress(school.address || '');
-    setPrimaryColor(school.primary_color || '#0D9488');
+    setPrimaryColor(school.primary_color || '#0F766E');
     setNotices(school.public_notices || []);
     setCalendar(school.enrollment_calendar || []);
     setPrograms(school.academic_programs || []);
@@ -151,7 +151,7 @@ export default function SchoolSiteContentCard({
                 <input
                   type="color"
                   aria-label="Selecionar cor institucional"
-                  value={/^#[0-9a-fA-F]{6}$/.test(primaryColor) ? primaryColor : '#0D9488'}
+                  value={/^#[0-9a-fA-F]{6}$/.test(primaryColor) ? primaryColor : '#0F766E'}
                   onChange={(e) => setPrimaryColor(e.target.value.toUpperCase())}
                   className="h-11 w-12 rounded-lg border border-stone-300 bg-white p-1 cursor-pointer shrink-0"
                 />
@@ -161,7 +161,7 @@ export default function SchoolSiteContentCard({
                   aria-describedby={describedBy}
                   value={primaryColor}
                   onChange={(e) => setPrimaryColor(e.target.value)}
-                  placeholder="#0D9488"
+                  placeholder="#0F766E"
                 />
               </div>
             )}

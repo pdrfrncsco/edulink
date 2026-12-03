@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Card, StatusBadge, TabPanel, Tabs } from '@/components/ui';
+import { Card, TabPanel, Tabs } from '@/components/ui';
 import { PERSONA_DATA, type PersonaKey } from './data';
 
 const PERSONA_TABS: { id: PersonaKey; label: string }[] = [
@@ -47,20 +47,13 @@ export default function PersonaTabs() {
             active={activePersona === tab.id}
           >
             <Card padding="lg" className="rounded-3xl space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-4">
+              <div className="border-b border-stone-100 pb-4">
                 <div className="space-y-1 max-w-2xl">
                   <h3 className="font-heading text-lg font-bold tracking-tight text-stone-900">
                     {persona.title}
                   </h3>
                   <p className="text-sm text-stone-600 leading-relaxed">{persona.subtitle}</p>
                 </div>
-                <StatusBadge
-                  tone="brand"
-                  size="md"
-                  className="whitespace-normal max-w-full rounded-xl leading-snug"
-                >
-                  {persona.highlight}
-                </StatusBadge>
               </div>
 
               <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5 pt-1">

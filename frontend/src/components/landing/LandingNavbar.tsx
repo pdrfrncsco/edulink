@@ -8,8 +8,7 @@ const NAV_LINKS = [
   { href: '#simulador', label: 'Simulador' },
   { href: '#perfis', label: 'Perfis' },
   { href: '#como-funciona', label: 'Etapas' },
-  { href: '#calculadora', label: 'Simular Custos' },
-  { href: '#planos', label: 'Planos' },
+  { href: '#planos', label: 'Planos & Custos' },
   { href: '#faq', label: 'Perguntas' },
 ];
 

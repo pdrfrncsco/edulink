@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { Plus } from 'lucide-react';
 import {
   AlertBanner,
+  Button,
   Card,
   ConfirmModal,
   CopyButton,
@@ -50,6 +52,8 @@ export default function BenefitsCatalogPanel({
   } | null>(null);
   const [rotateTargetPartner, setRotateTargetPartner] = useState<BenefitPartner | null>(null);
   const [logoModalPartner, setLogoModalPartner] = useState<BenefitPartner | null>(null);
+  const [partnerModalOpen, setPartnerModalOpen] = useState(false);
+  const [offerModalOpen, setOfferModalOpen] = useState(false);
 
   const [offerPartnerId, setOfferPartnerId] = useState('');
   const [offerTitle, setOfferTitle] = useState('');
@@ -98,6 +102,7 @@ export default function BenefitsCatalogPanel({
         type: 'success',
         message: `${partnerKind === 'DIGITAL_SERVICE' ? 'Serviço digital' : 'Parceiro'} "${partner.name}" registado no catálogo EduLink.`,
       });
+      setPartnerModalOpen(false);
       await onReload();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Não foi possível concluir o registo.';
@@ -199,6 +204,7 @@ export default function BenefitsCatalogPanel({
         type: 'success',
         message: 'Oferta publicada no catálogo do Portal do Estudante.',
       });
+      setOfferModalOpen(false);
       await onReload();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Falha ao publicar oferta.';
@@ -221,7 +227,30 @@ export default function BenefitsCatalogPanel({
               : 'Catálogo nacional de vantagens e serviços ativos para estudantes e docentes no Portal.'}
           </p>
         </div>
-        {!isPlatformAdmin && (
+        {isPlatformAdmin ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="primary"
+              disabled={busy}
+              onClick={() => setPartnerModalOpen(true)}
+              leftIcon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              Novo Parceiro / Serviço
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy || partners.length === 0}
+              onClick={() => setOfferModalOpen(true)}
+              leftIcon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              Publicar Oferta
+            </Button>
+          </div>
+        ) : (
           <StatusBadge tone="neutral">Gerido pela Administração EduLink</StatusBadge>
         )}
       </div>
@@ -254,41 +283,6 @@ export default function BenefitsCatalogPanel({
         </AlertBanner>
       )}
 
-      {isPlatformAdmin && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <BenefitPartnerForm
-            partnerKind={partnerKind}
-            serviceKey={serviceKey}
-            partnerName={partnerName}
-            partnerCategory={partnerCategory}
-            partnerDiscount={partnerDiscount}
-            logoFile={partnerLogoFile}
-            busy={busy}
-            onChangePartnerKind={setPartnerKind}
-            onChangeServiceKey={setServiceKey}
-            onChangeName={setPartnerName}
-            onChangeCategory={setPartnerCategory}
-            onChangeDiscount={setPartnerDiscount}
-            onChangeLogoFile={setPartnerLogoFile}
-            onValidationError={(message) => onFeedback({ type: 'error', message })}
-            onSubmit={handleCreatePartner}
-          />
-          <BenefitOfferForm
-            partners={partners}
-            offerPartnerId={offerPartnerId}
-            offerTitle={offerTitle}
-            offerPrice={offerPrice}
-            offerPromo={offerPromo}
-            busy={busy}
-            onChangePartnerId={setOfferPartnerId}
-            onChangeTitle={setOfferTitle}
-            onChangePrice={setOfferPrice}
-            onChangePromo={setOfferPromo}
-            onSubmit={handleCreateOffer}
-          />
-        </div>
-      )}
-
       <BenefitsPartnersTable
         partners={partners}
         offers={offers}
@@ -302,6 +296,54 @@ export default function BenefitsCatalogPanel({
             : executeRotatePartnerKey(partner)
         }
       />
+
+      <Modal
+        open={partnerModalOpen}
+        onClose={() => !busy && setPartnerModalOpen(false)}
+        title="Registar Parceiro ou Serviço Digital"
+        description="Adicione um parceiro comercial do Clube ou serviço cloud académico com logótipo oficial."
+        size="lg"
+      >
+        <BenefitPartnerForm
+          partnerKind={partnerKind}
+          serviceKey={serviceKey}
+          partnerName={partnerName}
+          partnerCategory={partnerCategory}
+          partnerDiscount={partnerDiscount}
+          logoFile={partnerLogoFile}
+          busy={busy}
+          onChangePartnerKind={setPartnerKind}
+          onChangeServiceKey={setServiceKey}
+          onChangeName={setPartnerName}
+          onChangeCategory={setPartnerCategory}
+          onChangeDiscount={setPartnerDiscount}
+          onChangeLogoFile={setPartnerLogoFile}
+          onValidationError={(message) => onFeedback({ type: 'error', message })}
+          onSubmit={handleCreatePartner}
+        />
+      </Modal>
+
+      <Modal
+        open={offerModalOpen}
+        onClose={() => !busy && setOfferModalOpen(false)}
+        title="Publicar Oferta no Catálogo"
+        description="Associe um benefício ou código promocional a um parceiro registado."
+        size="md"
+      >
+        <BenefitOfferForm
+          partners={partners}
+          offerPartnerId={offerPartnerId}
+          offerTitle={offerTitle}
+          offerPrice={offerPrice}
+          offerPromo={offerPromo}
+          busy={busy}
+          onChangePartnerId={setOfferPartnerId}
+          onChangeTitle={setOfferTitle}
+          onChangePrice={setOfferPrice}
+          onChangePromo={setOfferPromo}
+          onSubmit={handleCreateOffer}
+        />
+      </Modal>
 
       <Modal
         open={Boolean(logoModalPartner)}

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, SlidersHorizontal } from 'lucide-react';
 import { Button, ButtonLink, Card, ConfirmModal, DataTable, ServiceBrandMark, StatusBadge, type DataTableColumn } from '@/components/ui';
 import { buildSchoolSiteHref, getDisplayRootDomain } from '@/lib/siteUrls';
 import type { School } from '../types';
@@ -14,6 +14,7 @@ interface OpsSchoolsTableProps {
   loading?: boolean;
   onSelectSchool: (id: string) => void;
   onOperateSchool: (id: string) => void;
+  onInspectSchool?: (school: School) => void;
   onToggleSchoolActive: (school: School) => Promise<void>;
 }
 
@@ -26,6 +27,7 @@ export default function OpsSchoolsTable({
   loading = false,
   onSelectSchool,
   onOperateSchool,
+  onInspectSchool,
   onToggleSchoolActive,
 }: OpsSchoolsTableProps) {
   const [confirmSchool, setConfirmSchool] = useState<School | null>(null);
@@ -110,6 +112,17 @@ export default function OpsSchoolsTable({
           (school.preview_slug ? `${school.preview_slug}.${rootDomain}` : '');
         return (
           <div className="flex flex-wrap gap-1.5">
+            {onInspectSchool && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />}
+                onClick={() => onInspectSchool(school)}
+              >
+                Inspecionar
+              </Button>
+            )}
             <Button
               type="button"
               size="sm"

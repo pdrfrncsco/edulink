@@ -1,7 +1,17 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Card, ConfirmModal, type DataTablePagination } from '@/components/ui';
+import { Plus } from 'lucide-react';
+import {
+  Button,
+  Card,
+  ConfirmModal,
+  Modal,
+  TabPanel,
+  Tabs,
+  type DataTablePagination,
+  type TabOption,
+} from '@/components/ui';
 import { authFetch, openProtectedDocument } from '@/lib/auth';
 import { formatAOA } from '@/lib/formatters';
 import { apiJson, type AGTInvoice, type CommercialPlan, type FeedbackState } from '../types';
@@ -49,6 +59,8 @@ export default function SubscriptionsPanel({
   const [customerPhone, setCustomerPhone] = useState('');
   const [sandboxConfirmPayment, setSandboxConfirmPayment] = useState<ExtendedPayment | null>(null);
   const [ibanConfirmPayment, setIbanConfirmPayment] = useState<ExtendedPayment | null>(null);
+  const [subTab, setSubTab] = useState<'subs' | 'payments'>('subs');
+  const [createSubOpen, setCreateSubOpen] = useState(false);
 
   const handleCreateSubscription = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,6 +82,7 @@ export default function SubscriptionsPanel({
           created.annual_price_aoa
         )}). Pode agora gerar a referência de pagamento.`,
       });
+      setCreateSubOpen(false);
       await onReload();
     } catch (err: any) {
       onFeedback({ type: 'error', message: err.message });
@@ -192,50 +205,101 @@ export default function SubscriptionsPanel({
     }
   };
 
+  const paymentsCount = paymentsPagination?.totalCount ?? payments.length;
+  const tabItems: TabOption<'subs' | 'payments'>[] = [
+    { id: 'subs', label: 'Subscrições Ativas', badge: subscriptions.length },
+    { id: 'payments', label: 'Histórico MCX / KWiK / IBAN', badge: paymentsCount },
+  ];
+
+  const subscriptionFormNode = (
+    <SubscriptionForm
+      schoolId={schoolId}
+      plans={plans}
+      selectedPlan={selectedPlan}
+      payMethod={payMethod}
+      customerPhone={customerPhone}
+      busy={busy}
+      onChangePlan={setSelectedPlan}
+      onChangePayMethod={setPayMethod}
+      onChangePhone={setCustomerPhone}
+      onSubmit={handleCreateSubscription}
+    />
+  );
+
   return (
     <Card padding="md" className="space-y-5">
-      <div>
-        <h2 className="text-base font-bold text-stone-900">
-          Planos Comerciais &amp; Pagamentos em Kwanzas (MCX / KWiK / IBAN)
-        </h2>
-        <p className="text-xs text-stone-600">
-          Subscrição institucional em AOA com emissão automática de Fatura Eletrónica AGT após
-          liquidação.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-bold text-stone-900">
+            Planos Comerciais &amp; Pagamentos em Kwanzas (MCX / KWiK / IBAN)
+          </h2>
+          <p className="text-xs text-stone-600">
+            Subscrição institucional em AOA com emissão automática de Fatura Eletrónica AGT após
+            liquidação.
+          </p>
+        </div>
+        {subscriptions.length > 0 && (
+          <Button
+            type="button"
+            size="sm"
+            variant="primary"
+            disabled={!schoolId || busy}
+            onClick={() => setCreateSubOpen(true)}
+            leftIcon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+          >
+            Nova Subscrição
+          </Button>
+        )}
       </div>
 
-      <SubscriptionForm
-        schoolId={schoolId}
-        plans={plans}
-        selectedPlan={selectedPlan}
-        payMethod={payMethod}
-        customerPhone={customerPhone}
-        busy={busy}
-        onChangePlan={setSelectedPlan}
-        onChangePayMethod={setPayMethod}
-        onChangePhone={setCustomerPhone}
-        onSubmit={handleCreateSubscription}
-      />
+      {subscriptions.length === 0 ? (
+        subscriptionFormNode
+      ) : (
+        <>
+          <Tabs
+            items={tabItems}
+            value={subTab}
+            onChange={setSubTab}
+            ariaLabel="Subsecções de subscrições e pagamentos em Kwanzas"
+            idPrefix="subscriptions-panel"
+            variant="underline"
+          />
 
-      <SubscriptionsTable
-        subscriptions={subscriptions}
-        payMethod={payMethod}
-        busy={busy}
-        fetching={fetching}
-        onInitiatePayment={handleInitiatePayment}
-      />
+          <TabPanel idPrefix="subscriptions-panel" tabId="subs" active={subTab === 'subs'}>
+            <SubscriptionsTable
+              subscriptions={subscriptions}
+              payMethod={payMethod}
+              busy={busy}
+              fetching={fetching}
+              onInitiatePayment={handleInitiatePayment}
+            />
+          </TabPanel>
 
-      <PaymentsTable
-        payments={payments}
-        pagination={paymentsPagination}
-        isPlatformAdmin={isPlatformAdmin}
-        busy={busy}
-        fetching={fetching}
-        onRequestSandboxConfirm={setSandboxConfirmPayment}
-        onRequestIbanConfirm={setIbanConfirmPayment}
-        onUploadIbanProof={handleUploadIbanProof}
-        onOpenIbanProof={handleOpenIbanProof}
-      />
+          <TabPanel idPrefix="subscriptions-panel" tabId="payments" active={subTab === 'payments'}>
+            <PaymentsTable
+              payments={payments}
+              pagination={paymentsPagination}
+              isPlatformAdmin={isPlatformAdmin}
+              busy={busy}
+              fetching={fetching}
+              onRequestSandboxConfirm={setSandboxConfirmPayment}
+              onRequestIbanConfirm={setIbanConfirmPayment}
+              onUploadIbanProof={handleUploadIbanProof}
+              onOpenIbanProof={handleOpenIbanProof}
+            />
+          </TabPanel>
+        </>
+      )}
+
+      <Modal
+        open={createSubOpen}
+        onClose={() => !busy && setCreateSubOpen(false)}
+        title="Nova Subscrição Institucional"
+        description="Selecione o plano comercial em Kwanzas e o método preferencial para gerar a cobrança."
+        size="lg"
+      >
+        {subscriptionFormNode}
+      </Modal>
 
       <ConfirmModal
         open={Boolean(sandboxConfirmPayment)}

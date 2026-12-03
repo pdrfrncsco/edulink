@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useId } from 'react';
 import { X } from 'lucide-react';
 import { cn } from './cn';
 import { Button } from './Button';
+import { useDialogElement } from './useDialogElement';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
 
@@ -47,72 +48,9 @@ export function Modal({
   children,
   className,
 }: ModalProps) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const { dialogRef, closedByProp } = useDialogElement({ open, dismissible, onClose });
   const titleId = useId();
   const descriptionId = useId();
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (open && !dialog.open) {
-      dialog.showModal();
-    } else if (!open && dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    const handleClose = () => {
-      dialog.returnValue = '';
-      onClose();
-    };
-
-    const handleCancel = (event: Event) => {
-      if (!dismissible) {
-        event.preventDefault();
-      }
-    };
-
-    dialog.addEventListener('close', handleClose);
-    dialog.addEventListener('cancel', handleCancel);
-
-    // Fallback for browsers without native <dialog closedby="any"> support (e.g. Safari)
-    let cleanupLightDismiss: (() => void) | undefined;
-    if (dismissible && typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
-      let pressedOutside = false;
-      const isOutside = (e: PointerEvent) => {
-        const rect = dialog.getBoundingClientRect();
-        return e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom;
-      };
-      const onPointerDown = (e: PointerEvent) => {
-        pressedOutside = isOutside(e);
-      };
-      const onPointerUp = (e: PointerEvent) => {
-        if (pressedOutside && isOutside(e)) {
-          dialog.close();
-        }
-        pressedOutside = false;
-      };
-      dialog.addEventListener('pointerdown', onPointerDown);
-      dialog.addEventListener('pointerup', onPointerUp);
-      cleanupLightDismiss = () => {
-        dialog.removeEventListener('pointerdown', onPointerDown);
-        dialog.removeEventListener('pointerup', onPointerUp);
-      };
-    }
-
-    return () => {
-      dialog.removeEventListener('close', handleClose);
-      dialog.removeEventListener('cancel', handleCancel);
-      cleanupLightDismiss?.();
-    };
-  }, [dismissible, onClose]);
-
-  const closedByProp = { closedby: dismissible ? 'any' : 'none' } as Record<string, unknown>;
 
   return (
     <dialog

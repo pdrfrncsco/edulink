@@ -6,6 +6,7 @@ export type SectionKey =
   | 'platform_ops'
   | 'onboarding'
   | 'overview'
+  | 'identity_site'
   | 'directory'
   | 'provisioning'
   | 'domains'
@@ -17,6 +18,7 @@ export const VALID_SECTIONS: SectionKey[] = [
   'platform_ops',
   'onboarding',
   'overview',
+  'identity_site',
   'directory',
   'provisioning',
   'domains',
@@ -42,7 +44,24 @@ export function getSectionFromUrl(): SectionKey | null {
 export function syncSectionToUrl(section: SectionKey) {
   if (typeof window === 'undefined') return;
   const url = new URL(window.location.href);
+  const changed = url.searchParams.get('section') !== section;
   url.searchParams.set('section', section);
+  if (changed) {
+    url.searchParams.delete('tab');
+    url.searchParams.delete('opstab');
+  }
+  window.history.replaceState({}, '', url.toString());
+}
+
+export function getSubTabFromUrl(paramKey = 'tab'): string | null {
+  if (typeof window === 'undefined') return null;
+  return new URLSearchParams(window.location.search).get(paramKey);
+}
+
+export function syncSubTabToUrl(value: string, paramKey = 'tab') {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  url.searchParams.set(paramKey, value);
   window.history.replaceState({}, '', url.toString());
 }
 
@@ -89,6 +108,12 @@ export function buildAdminNavItems(params: {
       description: isPlatformAdmin
         ? 'Progresso DNS, Google, Microsoft, Canva e APD'
         : 'Resumo e progresso da ativação escolar',
+      group: 'school',
+    },
+    {
+      id: 'identity_site',
+      label: 'Site, Logótipo & Docs',
+      description: 'Logótipo oficial, conteúdo público e documentos legais',
       group: 'school',
     },
     {

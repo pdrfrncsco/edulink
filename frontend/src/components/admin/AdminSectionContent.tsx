@@ -11,6 +11,7 @@ import OnboardingTab from './OnboardingTab';
 import PlatformOpsTab from './PlatformOpsTab';
 import ProvisioningTab from './ProvisioningTab';
 import SchoolOverviewPanel from './SchoolOverviewPanel';
+import SchoolIdentityWorkspace from './onboarding/SchoolIdentityWorkspace';
 import type { SectionKey } from './navigation';
 import type { FeedbackState, School } from './types';
 
@@ -56,6 +57,27 @@ export default function AdminSectionContent({
         <SchoolOverviewPanel
           activeSchool={activeSchool}
           isPlatformAdmin={isOpsMode}
+          onNavigate={onNavigate}
+          onFeedback={onFeedback}
+          onSchoolUpdated={() => onLoadSchools(selectedSchoolId)}
+        />
+      );
+
+    case 'identity_site':
+      if (!activeSchool) {
+        return (
+          <SchoolOverviewPanel
+            activeSchool={null}
+            isPlatformAdmin={isOpsMode}
+            onNavigate={onNavigate}
+            onFeedback={onFeedback}
+            onSchoolUpdated={() => onLoadSchools(selectedSchoolId)}
+          />
+        );
+      }
+      return (
+        <SchoolIdentityWorkspace
+          activeSchool={activeSchool}
           onNavigate={onNavigate}
           onFeedback={onFeedback}
           onSchoolUpdated={() => onLoadSchools(selectedSchoolId)}
