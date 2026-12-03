@@ -45,7 +45,9 @@ export default function InstitutionalEmailCard({
 
       <div className="flex flex-col gap-2.5">
         <div className="min-w-0">
-          <h2 className="text-sm font-bold text-stone-900">O Seu E-mail Institucional</h2>
+          <h2 className="font-heading text-sm font-bold tracking-tight text-stone-900">
+            O Seu E-mail Institucional
+          </h2>
           <p className="text-xs text-stone-500 mt-0.5 leading-snug">{personaMeta.summary}</p>
           <p className="text-xs sm:text-sm font-mono text-teal-800 break-all mt-1.5 bg-stone-50 border border-stone-200 rounded-xl px-3 py-2">
             {institutionalEmail}

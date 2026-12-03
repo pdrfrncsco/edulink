@@ -44,7 +44,7 @@ export default function PortalStudentPage() {
   }
 
   return (
-    <div className="w-full max-w-md mx-auto pb-24 space-y-4">
+    <div className="w-full max-w-lg mx-auto space-y-4">
       {portal.isOfflineCache && (
         <AlertBanner tone="warning">
           <p>Modo offline ativo. A exibir o último cartão assinado neste dispositivo.</p>
@@ -110,6 +110,7 @@ export default function PortalStudentPage() {
           <BenefitsTab
             offers={portal.offers}
             isSuspended={portal.isSuspended}
+            isOffline={portal.isOffline}
             enableOnlinePayments={Boolean(portal.authUser.enable_online_payments)}
             onGoToApps={() => portal.setActiveTab('apps')}
           />

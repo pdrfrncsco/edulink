@@ -11,7 +11,10 @@ interface PortalBottomNavProps {
   onChangeTab: (tab: PortalTab) => void;
 }
 
-/** Mobile-first accessible bottom tab bar with safe-area bottom inset and keyboard arrow navigation. */
+/**
+ * Mobile-first accessible bottom navigation dock with safe-area padding, WCAG 2.5.5 touch targets,
+ * keyboard arrow navigation, and a compact floating dock container on tablet/desktop screens.
+ */
 export default function PortalBottomNav({
   activeTab,
   showBenefitsTab,
@@ -19,7 +22,11 @@ export default function PortalBottomNav({
 }: PortalBottomNavProps) {
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const tabs: { id: PortalTab; label: string; icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }> }[] = [
+  const tabs: {
+    id: PortalTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  }[] = [
     { id: 'card', label: 'Cartão', icon: CreditCard },
     { id: 'apps', label: 'Apps', icon: LayoutGrid },
     ...(showBenefitsTab ? [{ id: 'benefits' as PortalTab, label: 'Benefícios', icon: Gift }] : []),
@@ -42,14 +49,15 @@ export default function PortalBottomNav({
 
   return (
     <nav
+      data-portal-bottom-nav
       aria-label="Navegação principal do portal"
-      className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-stone-200 pb-[env(safe-area-inset-bottom)]"
+      className="fixed bottom-0 inset-x-0 z-40 pointer-events-none md:bottom-4 px-0 md:px-4"
     >
       <div
         role="tablist"
         aria-label="Secções do Cartão Académico"
         className={cn(
-          'max-w-md mx-auto grid',
+          'pointer-events-auto max-w-lg mx-auto grid bg-white/95 backdrop-blur border-t border-stone-200 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:rounded-2xl md:border md:border-stone-200/90 md:shadow-md md:pb-0 overflow-hidden',
           tabs.length === 4 ? 'grid-cols-4' : 'grid-cols-3'
         )}
       >

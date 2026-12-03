@@ -30,7 +30,7 @@ export default function AccountTab({
         <StatusBadge tone="brand" className="mb-1.5">
           {isTeacher ? 'Conta Docente' : 'Conta Estudantil'}
         </StatusBadge>
-        <h2 className="text-base font-bold text-stone-900">
+        <h2 className="font-heading text-base font-bold tracking-tight text-stone-900">
           {passport?.fullName || authUser.email}
         </h2>
         <p className="text-xs font-mono text-stone-600 break-all">
@@ -59,6 +59,12 @@ export default function AccountTab({
           <div>
             <dt className="text-[10px] uppercase text-stone-500">Turma / Área</dt>
             <dd className="font-semibold text-stone-900">{passport.gradeClass}</dd>
+          </div>
+          <div className="col-span-2 pt-1 border-t border-stone-100">
+            <dt className="text-[10px] uppercase text-stone-500">Domínio da Instituição</dt>
+            <dd className="font-mono text-[11px] text-stone-700 break-all mt-0.5">
+              {passport.schoolDomain}
+            </dd>
           </div>
         </dl>
       )}

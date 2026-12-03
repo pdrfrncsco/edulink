@@ -22,6 +22,10 @@ dialog:modal {
   overscroll-behavior: contain;
 }
 
+html:has([data-portal-bottom-nav]) {
+  scroll-padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+}
+
 .edulink-drawer {
   inset-inline-start: auto;
   inset-inline-end: 0;

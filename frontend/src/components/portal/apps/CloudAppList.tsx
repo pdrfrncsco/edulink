@@ -23,7 +23,9 @@ export default function CloudAppList({
 }: CloudAppListProps) {
   return (
     <Card padding="sm" className="space-y-3">
-      <h2 className="text-xs font-bold uppercase tracking-wider text-stone-700">{title}</h2>
+      <h2 className="font-heading text-xs font-bold uppercase tracking-wider text-stone-700">
+        {title}
+      </h2>
       <div className="space-y-2.5">
         {apps.map((app) => {
           const blockedByDemo = isDemoDomain;
@@ -60,16 +62,26 @@ export default function CloudAppList({
                       serviceKey={app.serviceKey}
                       size="xs"
                     />
-                    {isOffline ? (
-                      <WifiOff className="h-3.5 w-3.5 text-amber-700 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <Lock className="h-3.5 w-3.5 text-stone-500 shrink-0" aria-hidden="true" />
-                    )}
                     <span className="break-words">{app.name}</span>
                   </span>
-                  <StatusBadge tone={statusTone}>{statusLabel}</StatusBadge>
+                  <StatusBadge tone={statusTone}>
+                    <span className="inline-flex items-center gap-1">
+                      {isOffline ? (
+                        <WifiOff className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      )}
+                      {statusLabel}
+                    </span>
+                  </StatusBadge>
                 </div>
-                <p className="text-[11px] text-stone-600 leading-relaxed break-words">
+                <p
+                  className={
+                    app.subtitle.includes('@')
+                      ? 'text-[11px] font-mono text-stone-600 leading-relaxed break-all'
+                      : 'text-[11px] text-stone-600 leading-relaxed break-words'
+                  }
+                >
                   {app.subtitle}
                 </p>
               </div>
@@ -97,7 +109,13 @@ export default function CloudAppList({
                 </span>
                 <StatusBadge tone="brand">{app.badge}</StatusBadge>
               </div>
-              <p className="text-[11px] text-stone-600 leading-relaxed break-words">
+              <p
+                className={
+                  app.subtitle.includes('@')
+                    ? 'text-[11px] font-mono text-stone-600 leading-relaxed break-all'
+                    : 'text-[11px] text-stone-600 leading-relaxed break-words'
+                }
+              >
                 {app.subtitle}
               </p>
             </a>

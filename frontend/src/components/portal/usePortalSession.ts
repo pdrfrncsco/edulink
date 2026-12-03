@@ -117,7 +117,7 @@ export function usePortalSession() {
         schoolName: issueData.school_name || user.school_name || 'Instituição EduLink',
         schoolDomain: issueData.school_domain || user.school_domain || 'edulink.ao',
         schoolPrimaryColor:
-          issueData.school_primary_color || user.school_primary_color || '#0D9488',
+          issueData.school_primary_color || user.school_primary_color || '#0F766E',
         schoolLogoUrl: issueData.school_logo_url ?? user.school_logo_url ?? null,
         institutionType: issueData.institution_type || user.institution_type || 'MED_K12',
         biNumber: user.academic_user.bi_or_student_id,
@@ -206,8 +206,28 @@ export function usePortalSession() {
   };
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const requestedTab = new URLSearchParams(window.location.search).get('tab');
+      if (
+        requestedTab === 'card' ||
+        requestedTab === 'apps' ||
+        requestedTab === 'benefits' ||
+        requestedTab === 'account'
+      ) {
+        setActiveTab(requestedTab);
+      }
+    }
     syncPortalSession();
   }, []);
+
+  const handleSelectTab = (next: PortalTab) => {
+    setActiveTab(next);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', next);
+      window.history.replaceState({}, '', url.toString());
+    }
+  };
 
   const showBenefitsTab = Boolean(authUser?.enable_benefits_club);
   useEffect(() => {
@@ -230,7 +250,7 @@ export function usePortalSession() {
     authUser,
     authReady,
     activeTab,
-    setActiveTab,
+    setActiveTab: handleSelectTab,
     passport,
     qrDataUrl,
     qrFullscreen,

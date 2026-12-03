@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { Globe, Layers } from 'lucide-react';
+import { TabPanel, Tabs, type TabOption } from '@/components/ui';
 import { API_BASE } from '@/lib/auth';
 import type { PublicShowcasePartner } from '@/components/admin/types';
 import CloudAppList from './apps/CloudAppList';
@@ -23,9 +25,11 @@ interface CloudAppsTabProps {
   onSync?: () => void;
 }
 
+type AppsSubTab = 'school_apps' | 'global_perks';
+
 /**
  * Institutional cloud apps & global perks panel tailored for:
- * Student vs. Teacher and MED (K-12) vs. MESCTI (Higher Ed), with safe offline mode and 360px layout.
+ * Student vs. Teacher and MED (K-12) vs. MESCTI (Higher Ed), with tabbed disclosure at 360px.
  */
 export default function CloudAppsTab({
   passport,
@@ -41,6 +45,7 @@ export default function CloudAppsTab({
   const isDemoDomain = isPreviewDemoDomain(passport.schoolDomain);
   const domainSuffix = passport.schoolDomain.split('.').slice(-2).join('.');
   const [showcaseLogos, setShowcaseLogos] = useState<Record<string, string | null>>({});
+  const [appsSubTab, setAppsSubTab] = useState<AppsSubTab>('school_apps');
 
   useEffect(() => {
     if (isOffline) return;
@@ -80,6 +85,21 @@ export default function CloudAppsTab({
     [isTeacher, passport.institutionType, showcaseLogos]
   );
 
+  const tabItems: TabOption<AppsSubTab>[] = [
+    {
+      id: 'school_apps',
+      label: 'Contas da Escola',
+      badge: cloudApps.length,
+      icon: <Layers className="h-3.5 w-3.5" aria-hidden="true" />,
+    },
+    {
+      id: 'global_perks',
+      label: 'Benefícios Globais',
+      badge: globalPerks.length,
+      icon: <Globe className="h-3.5 w-3.5" aria-hidden="true" />,
+    },
+  ];
+
   return (
     <div className="space-y-4">
       <InstitutionalEmailCard
@@ -93,22 +113,36 @@ export default function CloudAppsTab({
         onSync={onSync}
       />
 
-      <CloudAppList
-        title={personaMeta.appsSectionTitle}
-        apps={cloudApps}
-        isSuspended={isSuspended}
-        isOffline={isOffline}
-        isDemoDomain={isDemoDomain}
+      <Tabs
+        items={tabItems}
+        value={appsSubTab}
+        onChange={setAppsSubTab}
+        ariaLabel="Alternar entre aplicações da escola e benefícios académicos globais"
+        idPrefix="portal-apps"
+        variant="pills"
+        className="w-full"
       />
 
-      <GlobalPerksList
-        title={personaMeta.perksSectionTitle}
-        domainSuffix={domainSuffix}
-        perks={globalPerks}
-        isSuspended={isSuspended}
-        isOffline={isOffline}
-        isDemoDomain={isDemoDomain}
-      />
+      <TabPanel idPrefix="portal-apps" tabId="school_apps" active={appsSubTab === 'school_apps'}>
+        <CloudAppList
+          title={personaMeta.appsSectionTitle}
+          apps={cloudApps}
+          isSuspended={isSuspended}
+          isOffline={isOffline}
+          isDemoDomain={isDemoDomain}
+        />
+      </TabPanel>
+
+      <TabPanel idPrefix="portal-apps" tabId="global_perks" active={appsSubTab === 'global_perks'}>
+        <GlobalPerksList
+          title={personaMeta.perksSectionTitle}
+          domainSuffix={domainSuffix}
+          perks={globalPerks}
+          isSuspended={isSuspended}
+          isOffline={isOffline}
+          isDemoDomain={isDemoDomain}
+        />
+      </TabPanel>
     </div>
   );
 }

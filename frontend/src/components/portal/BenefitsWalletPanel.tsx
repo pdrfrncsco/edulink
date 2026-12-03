@@ -10,6 +10,8 @@ interface BenefitsWalletPanelProps {
   vouchers: RedemptionItem[];
   payments: StudentPaymentItem[];
   loading: boolean;
+  isOffline?: boolean;
+  embedded?: boolean;
   onRefresh: () => void;
 }
 
@@ -28,6 +30,8 @@ export default function BenefitsWalletPanel({
   vouchers,
   payments,
   loading,
+  isOffline = false,
+  embedded = false,
   onRefresh,
 }: BenefitsWalletPanelProps) {
   const [showAllVouchers, setShowAllVouchers] = useState(false);
@@ -38,11 +42,11 @@ export default function BenefitsWalletPanel({
   const pendingCount = payments.filter((p) => p.status === 'PENDING').length;
 
   return (
-    <div className="border-t border-stone-200 pt-4 space-y-4">
+    <div className={embedded ? 'space-y-4' : 'border-t border-stone-200 pt-4 space-y-4'}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Ticket className="h-4 w-4 text-teal-700" aria-hidden="true" />
-          <h3 className="text-xs font-bold uppercase tracking-wider text-stone-700">
+          <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-stone-700">
             Carteira de Vouchers &amp; Pagamentos
           </h3>
         </div>
@@ -51,6 +55,7 @@ export default function BenefitsWalletPanel({
           variant="ghost"
           size="sm"
           loading={loading}
+          disabled={isOffline}
           onClick={onRefresh}
           leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
         >
@@ -78,8 +83,12 @@ export default function BenefitsWalletPanel({
         {vouchers.length === 0 ? (
           <EmptyState
             compact
-            title="Sem vouchers emitidos"
-            description="Resgate uma vantagem gratuita acima ou conclua um pacote para receber o seu código EDULINK."
+            title={isOffline ? 'Carteira indisponível offline' : 'Sem vouchers emitidos'}
+            description={
+              isOffline
+                ? 'Ligue-se à internet para sincronizar os seus códigos de parceiros e pagamentos.'
+                : 'Resgate uma vantagem gratuita ou conclua um pacote para receber o seu código EDULINK.'
+            }
           />
         ) : (
           <ul className="space-y-2">
@@ -180,10 +189,17 @@ export default function BenefitsWalletPanel({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-stone-100">
-                    <span className="text-[11px] text-stone-500">
-                      {pay.invoice_number
-                        ? `Fatura AGT: ${pay.invoice_number}`
-                        : formatDateTimeAO(pay.created_at)}
+                    <span className="text-[11px] tabular-nums text-stone-500">
+                      {pay.invoice_number ? (
+                        <>
+                          Fatura AGT:{' '}
+                          <span className="font-mono font-semibold text-stone-800">
+                            {pay.invoice_number}
+                          </span>
+                        </>
+                      ) : (
+                        formatDateTimeAO(pay.created_at)
+                      )}
                     </span>
                     <div className="flex items-center gap-1.5">
                       <span className="text-[11px] text-stone-500">Ref.</span>

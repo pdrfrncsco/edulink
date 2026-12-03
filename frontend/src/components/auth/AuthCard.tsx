@@ -168,9 +168,9 @@ export default function AuthCard({ mode, onAuthenticated, resetNextPath }: AuthC
     <Card padding="lg" className="w-full max-w-md mx-auto space-y-6">
       <div className="space-y-1.5 border-b border-stone-100 pb-4">
         <StatusBadge tone="brand">
-          {mode === 'secretary' ? 'Portal da Secretaria • Acesso Restrito' : 'Passaporte Académico • PWA'}
+          {mode === 'secretary' ? 'Portal da Secretaria · Acesso Restrito' : 'Passaporte Académico · PWA'}
         </StatusBadge>
-        <h1 className="text-xl font-bold text-stone-900">{titleByView[view]}</h1>
+        <h1 className="font-heading text-xl font-bold tracking-tight text-stone-900">{titleByView[view]}</h1>
         <p className="text-xs text-stone-500">{subtitleByView[view]}</p>
       </div>
 
@@ -260,7 +260,7 @@ export default function AuthCard({ mode, onAuthenticated, resetNextPath }: AuthC
                 type="button"
                 aria-pressed={showPassword}
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="text-xs font-semibold text-teal-700 hover:text-teal-800"
+                className="inline-flex items-center min-h-[44px] px-2 -my-2 text-xs font-semibold text-teal-700 hover:text-teal-800"
               >
                 {showPassword ? 'Ocultar' : 'Mostrar'}
               </button>
@@ -322,14 +322,14 @@ export default function AuthCard({ mode, onAuthenticated, resetNextPath }: AuthC
         </Button>
       </form>
 
-      <div className="border-t border-stone-100 pt-4 text-center text-xs text-stone-600 space-y-2">
+      <div className="border-t border-stone-100 pt-3 text-center text-xs text-stone-600 space-y-1">
         {view === 'login' ? (
           <>
             <div>
               <button
                 type="button"
                 onClick={() => switchView('forgot')}
-                className="font-semibold text-stone-600 hover:text-teal-700 hover:underline"
+                className="inline-flex items-center justify-center min-h-[44px] px-3 font-semibold text-stone-600 hover:text-teal-700 hover:underline"
               >
                 Esqueceu-se da palavra-passe?
               </button>
@@ -338,7 +338,7 @@ export default function AuthCard({ mode, onAuthenticated, resetNextPath }: AuthC
               <button
                 type="button"
                 onClick={() => switchView('register')}
-                className="font-semibold text-teal-700 hover:underline"
+                className="inline-flex items-center justify-center min-h-[44px] px-3 font-semibold text-teal-700 hover:underline"
               >
                 {mode === 'secretary'
                   ? 'Primeira vez? Criar conta de Secretaria Escolar'
@@ -350,7 +350,7 @@ export default function AuthCard({ mode, onAuthenticated, resetNextPath }: AuthC
           <button
             type="button"
             onClick={() => switchView('login')}
-            className="font-semibold text-teal-700 hover:underline"
+            className="inline-flex items-center justify-center min-h-[44px] px-3 font-semibold text-teal-700 hover:underline"
           >
             Voltar para Entrar
           </button>

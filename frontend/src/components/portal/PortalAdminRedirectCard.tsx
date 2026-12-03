@@ -21,7 +21,9 @@ export default function PortalAdminRedirectCard({
       <StatusBadge tone="warning">
         {isPlatformAdmin ? 'Administração da Plataforma' : 'Secretaria Escolar'}
       </StatusBadge>
-      <h1 className="text-lg font-bold text-stone-900">Acesso Administrativo</h1>
+      <h1 className="font-heading text-lg font-bold tracking-tight text-stone-900">
+        Acesso Administrativo
+      </h1>
       <p className="text-sm text-stone-600">
         A conta <span className="font-mono">{authUser.email}</span> destina-se ao Painel
         Administrativo e não possui Cartão de Estudante/Docente.

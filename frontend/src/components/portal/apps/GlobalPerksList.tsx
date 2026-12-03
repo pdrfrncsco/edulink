@@ -33,7 +33,9 @@ export default function GlobalPerksList({
   return (
     <Card padding="sm" className="space-y-3">
       <div className="space-y-0.5">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-stone-700">{title}</h2>
+        <h2 className="font-heading text-xs font-bold uppercase tracking-wider text-stone-700">
+          {title}
+        </h2>
         {!isDemoDomain && (
           <p className="text-[11px] text-stone-500">
             Elegibilidade associada ao domínio <span className="font-mono">.{domainSuffix}</span>

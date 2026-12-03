@@ -50,7 +50,7 @@ export default function PassportCard({
         )}
       >
         {!isSuspended && (
-          <div className="pointer-events-none absolute inset-0 bg-stone-950/60" aria-hidden="true" />
+          <div className="pointer-events-none absolute inset-0 bg-stone-950/65" aria-hidden="true" />
         )}
         <div className="relative z-10 flex items-center justify-between gap-2 border-b border-white/15 pb-4">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -92,14 +92,14 @@ export default function PassportCard({
             <span className="text-[10px] uppercase font-semibold text-white/80 block">
               {isTeacher ? 'Docente Ativo' : 'Estudante Matriculado'}
             </span>
-            <span className="text-lg font-bold tracking-tight text-white block">
+            <span className="font-heading text-lg font-bold tracking-tight text-white block">
               {passport.fullName}
             </span>
             <button
               type="button"
               onClick={handleCopyEmail}
               aria-label={`Copiar e-mail institucional ${passport.institutionalEmail}`}
-              className="mt-0.5 inline-flex items-center gap-1.5 min-h-[32px] text-xs text-white/95 font-mono hover:underline text-left break-all"
+              className="mt-0.5 inline-flex items-center gap-1.5 min-h-[44px] py-1.5 text-xs text-white/95 font-mono hover:underline text-left break-all"
             >
               <span>{passport.institutionalEmail}</span>
               {emailCopied ? (
@@ -120,7 +120,7 @@ export default function PassportCard({
             </div>
             <div>
               <span className="text-[10px] uppercase text-white/80 block">Ano Lectivo</span>
-              <span className="font-semibold text-white">{passport.academicYear}</span>
+              <span className="font-semibold text-white tabular-nums">{passport.academicYear}</span>
             </div>
           </div>
 
@@ -158,7 +158,7 @@ export default function PassportCard({
             </div>
           )}
           <span className="text-[10px] text-stone-600 font-medium text-center">
-            Cartão digital verificável - Apresente na portaria ou estabelecimentos parceiros
+            Cartão digital verificável · Apresente na portaria ou em estabelecimentos parceiros
           </span>
         </div>
       </div>
