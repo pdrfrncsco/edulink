@@ -391,3 +391,15 @@ class BenefitsClubTests(TestCase):
         self.assertEqual(del_res.status_code, 200)
         self.assertIsNone(del_res.json()['logo_url'])
         self.assertEqual(admin_client.delete(f'/api/v1/benefits/partners/{self.partner_books.id}/logo/').status_code, 200)
+
+    def test_cors_preflight_allows_x_partner_api_key_header(self):
+        anon = APIClient()
+        res = anon.options(
+            '/api/v1/benefits/pos/partner/',
+            HTTP_ORIGIN='http://localhost:3000',
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD='GET',
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS='x-partner-api-key',
+        )
+        self.assertIn(res.status_code, (200, 204))
+        allow_headers = res.headers.get('Access-Control-Allow-Headers', '').lower()
+        self.assertIn('x-partner-api-key', allow_headers)

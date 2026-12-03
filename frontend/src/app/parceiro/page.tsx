@@ -237,7 +237,7 @@ export default function PartnerPOSPortalPage() {
               <div className="flex items-center gap-2">
                 <QrCode className="h-4 w-4 text-teal-700" aria-hidden="true" />
                 <h2 className="text-sm font-bold text-stone-900">
-                  2. Resgatar via QR / Passaporte JWT
+                  2. Resgatar via QR/Cartão JWT
                 </h2>
               </div>
               <form onSubmit={handleRedeemQr} className="space-y-3">
