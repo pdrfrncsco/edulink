@@ -56,7 +56,7 @@ services:
       - DEBUG=${DEBUG:-True}
       - SECRET_KEY=${SECRET_KEY:-edulink-dev-insecure-secret-key-angola-2026}
       - PRIVATE_STORAGE_ROOT=/app/private_storage
-      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-localhost,127.0.0.1,backend,web,*.edu.ao,*.localhost}
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-localhost,127.0.0.1,backend,web,.edu.ao,.localhost,.trycloudflare.com,.ngrok-free.app}
       - DATABASE_URL=postgres://${POSTGRES_USER:-edulink_admin}:${POSTGRES_PASSWORD:-dev_password_123}@db:5432/${POSTGRES_DB:-edulink}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - CELERY_BROKER_URL=${CELERY_BROKER_URL:-redis://redis:6379/0}
@@ -145,6 +145,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    healthcheck:
+      disable: true
     networks:
       - edulink_net
 
@@ -164,8 +166,8 @@ services:
       - "3000:3000"
     environment:
       - INTERNAL_API_URL=http://backend:8000/api/v1
-      - NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
-      - NEXT_PUBLIC_ROOT_DOMAIN=localhost:3000
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-/api/v1}
+      - NEXT_PUBLIC_ROOT_DOMAIN=${NEXT_PUBLIC_ROOT_DOMAIN:-localhost:3000}
       - WATCHPACK_POLLING=true
       - CHOKIDAR_USEPOLLING=true
     depends_on:
@@ -216,6 +218,16 @@ services:
       - backend
       - frontend
       - keycloak
+    networks:
+      - edulink_net
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: edulink_tunnel
+    profiles: ["tunnel"]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://caddy:80"]
+    depends_on:
+      - caddy
     networks:
       - edulink_net
 

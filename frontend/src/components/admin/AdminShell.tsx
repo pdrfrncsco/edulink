@@ -131,6 +131,7 @@ export default function AdminShell({ surfaceMode = 'admin' }: AdminShellProps) {
           isPlatformAdmin={ws.isPlatformAdmin}
           erpFeatureEnabled={ws.erpFeatureEnabled}
           benefitsFeatureEnabled={ws.benefitsFeatureEnabled}
+          onlinePaymentsFeatureEnabled={ws.onlinePaymentsFeatureEnabled}
           schools={ws.schools}
           schoolsLoading={ws.schoolsLoading}
           selectedSchoolId={ws.selectedSchoolId}

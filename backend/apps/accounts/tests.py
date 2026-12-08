@@ -472,3 +472,23 @@ class MultiTenantAuthAndIsolationTests(TestCase):
                     )
                 self.assertEqual(res.status_code, 201)
                 self.assertTrue(get_user_model().objects.filter(email=student_a.institutional_email).exists())
+
+    def test_login_with_stale_session_cookie_and_proxy_origin_does_not_fail_csrf(self):
+        user = get_user_model().objects.create_user(
+            username='csrf_test@alpha.edu.ao',
+            email='csrf_test@alpha.edu.ao',
+            password='Password123!',
+        )
+        UserProfile.objects.create(user=user, role=UserProfile.Role.SCHOOL_SECRETARY, school=self.school_a)
+
+        csrf_client = APIClient(enforce_csrf_checks=True)
+        csrf_client.cookies['sessionid'] = 'stale-django-admin-session'
+        csrf_client.cookies['csrftoken'] = 'stale-csrf-token'
+        res = csrf_client.post(
+            '/api/v1/auth/login/',
+            {'email': 'csrf_test@alpha.edu.ao', 'password': 'Password123!'},
+            format='json',
+            HTTP_ORIGIN='http://localhost:3000',
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertIn('access', res.json())

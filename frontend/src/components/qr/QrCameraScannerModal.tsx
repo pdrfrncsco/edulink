@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, ImageUp, RefreshCw } from 'lucide-react';
+import { Camera, Flashlight, ImageUp, RefreshCw } from 'lucide-react';
 import { AlertBanner, Button, Modal } from '@/components/ui';
 import { extractPassportToken } from '@/lib/passportQr';
 
@@ -39,11 +39,15 @@ export default function QrCameraScannerModal({
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<number | null>(null);
   const detectedRef = useRef(false);
+  const jsqrRef = useRef<(typeof import('jsqr'))['default'] | null>(null);
+  const frameTickRef = useRef(0);
 
   const [starting, setStarting] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState('A preparar câmara...');
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
 
   const stopCamera = useCallback(() => {
     if (timerRef.current !== null) {
@@ -59,6 +63,8 @@ export default function QrCameraScannerModal({
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
+    setTorchSupported(false);
+    setTorchOn(false);
   }, []);
 
   const handleSuccess = useCallback(
@@ -74,13 +80,38 @@ export default function QrCameraScannerModal({
     [onClose, onDetected, stopCamera]
   );
 
-  const decodeCanvasWithJsQr = useCallback(async (ctx: CanvasRenderingContext2D, width: number, height: number) => {
-    const jsqrMod = await import('jsqr');
-    const jsQR = jsqrMod.default;
-    const imageData = ctx.getImageData(0, 0, width, height);
-    const decoded = jsQR(imageData.data, width, height, { inversionAttempts: 'dontInvert' });
-    return decoded?.data || null;
-  }, []);
+  const decodeCanvasWithJsQr = useCallback(
+    async (
+      ctx: CanvasRenderingContext2D,
+      width: number,
+      height: number,
+      inversionAttempts: 'dontInvert' | 'attemptBoth' = 'dontInvert'
+    ) => {
+      if (!jsqrRef.current) {
+        const jsqrMod = await import('jsqr');
+        jsqrRef.current = jsqrMod.default;
+      }
+      const imageData = ctx.getImageData(0, 0, width, height);
+      const decoded = jsqrRef.current(imageData.data, width, height, { inversionAttempts });
+      return decoded?.data || null;
+    },
+    []
+  );
+
+  const toggleTorch = async () => {
+    const track = streamRef.current?.getVideoTracks()?.[0];
+    if (!track) return;
+    const nextState = !torchOn;
+    try {
+      await track.applyConstraints({
+        advanced: [{ torch: nextState } as MediaTrackConstraintSet],
+      });
+      setTorchOn(nextState);
+    } catch {
+      setTorchSupported(false);
+      setTorchOn(false);
+    }
+  };
 
   useEffect(() => {
     if (!open) {
@@ -135,6 +166,11 @@ export default function QrCameraScannerModal({
         }
 
         streamRef.current = stream;
+        const primaryTrack = stream.getVideoTracks()[0];
+        const caps = primaryTrack?.getCapabilities?.() as { torch?: boolean } | undefined;
+        setTorchSupported(Boolean(caps?.torch));
+        setTorchOn(false);
+
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play();
@@ -161,7 +197,7 @@ export default function QrCameraScannerModal({
               } else {
                 const canvas = canvasRef.current || document.createElement('canvas');
                 canvasRef.current = canvas;
-                const scale = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
+                const scale = Math.min(1, 560 / Math.max(video.videoWidth, video.videoHeight));
                 const targetW = Math.max(1, Math.round(video.videoWidth * scale));
                 const targetH = Math.max(1, Math.round(video.videoHeight * scale));
                 canvas.width = targetW;
@@ -169,7 +205,9 @@ export default function QrCameraScannerModal({
                 const ctx = canvas.getContext('2d', { willReadFrequently: true });
                 if (ctx) {
                   ctx.drawImage(video, 0, 0, targetW, targetH);
-                  const raw = await decodeCanvasWithJsQr(ctx, targetW, targetH);
+                  frameTickRef.current += 1;
+                  const mode = frameTickRef.current % 3 === 0 ? 'attemptBoth' : 'dontInvert';
+                  const raw = await decodeCanvasWithJsQr(ctx, targetW, targetH, mode);
                   if (raw) {
                     handleSuccess(raw);
                     return;
@@ -186,12 +224,23 @@ export default function QrCameraScannerModal({
         };
 
         timerRef.current = window.setTimeout(scanLoop, 200);
-      } catch {
+      } catch (err) {
         if (!cancelled) {
           setStarting(false);
-          setCameraError(
-            'Não foi possível abrir a câmara. Verifique as permissões do browser, carregue uma foto do QR ou cole o código manualmente.'
-          );
+          const errName = err instanceof Error ? err.name : '';
+          if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+            setCameraError(
+              'Permissão de câmara recusada. Autorize a câmara nas definições do browser ou carregue uma imagem do QR.'
+            );
+          } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+            setCameraError(
+              'Nenhuma câmara disponível neste dispositivo. Utilize "Foto / Galeria" ou cole o token manualmente.'
+            );
+          } else {
+            setCameraError(
+              'Não foi possível abrir a câmara. Verifique as permissões do browser, carregue uma foto do QR ou cole o código manualmente.'
+            );
+          }
         }
       }
     };
@@ -204,6 +253,41 @@ export default function QrCameraScannerModal({
     };
   }, [open, facingMode, decodeCanvasWithJsQr, handleSuccess, stopCamera]);
 
+  const loadDrawableImage = async (file: File): Promise<{ source: CanvasImageSource; width: number; height: number; cleanup: () => void }> => {
+    if (typeof createImageBitmap === 'function') {
+      try {
+        const bitmap = await createImageBitmap(file);
+        return {
+          source: bitmap,
+          width: bitmap.width,
+          height: bitmap.height,
+          cleanup: () => bitmap.close?.(),
+        };
+      } catch {
+        // Fallback below for Android WebViews/browsers that fail on EXIF/createImageBitmap
+      }
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Falha ao descodificar imagem.'));
+        el.src = objectUrl;
+      });
+      return {
+        source: img,
+        width: img.naturalWidth || img.width,
+        height: img.naturalHeight || img.height,
+        cleanup: () => URL.revokeObjectURL(objectUrl),
+      };
+    } catch (err) {
+      URL.revokeObjectURL(objectUrl);
+      throw err;
+    }
+  };
+
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -213,24 +297,26 @@ export default function QrCameraScannerModal({
     setStatusMessage('A analisar fotografia do QR Code...');
 
     try {
-      const bitmap = await createImageBitmap(file);
-      const canvas = canvasRef.current || document.createElement('canvas');
-      canvasRef.current = canvas;
-      const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      if (!ctx) throw new Error('Contexto canvas indisponível.');
+      const loaded = await loadDrawableImage(file);
+      try {
+        const canvas = canvasRef.current || document.createElement('canvas');
+        canvasRef.current = canvas;
+        const scale = Math.min(1, 1024 / Math.max(loaded.width, loaded.height));
+        canvas.width = Math.max(1, Math.round(loaded.width * scale));
+        canvas.height = Math.max(1, Math.round(loaded.height * scale));
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) throw new Error('Contexto canvas indisponível.');
 
-      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      bitmap.close?.();
-
-      const raw = await decodeCanvasWithJsQr(ctx, canvas.width, canvas.height);
-      if (!raw) {
-        setCameraError('Não foi possível detetar nenhum QR Code legível nesta imagem.');
-        return;
+        ctx.drawImage(loaded.source, 0, 0, canvas.width, canvas.height);
+        const raw = await decodeCanvasWithJsQr(ctx, canvas.width, canvas.height, 'attemptBoth');
+        if (!raw) {
+          setCameraError('Não foi possível detetar nenhum QR Code legível nesta imagem.');
+          return;
+        }
+        handleSuccess(raw);
+      } finally {
+        loaded.cleanup();
       }
-      handleSuccess(raw);
     } catch {
       setCameraError('Falha ao ler a fotografia selecionada. Tente outra imagem nítida do QR Code.');
     }
@@ -259,6 +345,18 @@ export default function QrCameraScannerModal({
             >
               Trocar Câmara
             </Button>
+            {torchSupported && (
+              <Button
+                type="button"
+                variant={torchOn ? 'primary' : 'outline'}
+                size="md"
+                className="min-h-11"
+                onClick={toggleTorch}
+                leftIcon={<Flashlight className="h-4 w-4" aria-hidden="true" />}
+              >
+                {torchOn ? 'Lanterna ON' : 'Lanterna'}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
@@ -267,7 +365,7 @@ export default function QrCameraScannerModal({
               onClick={() => fileInputRef.current?.click()}
               leftIcon={<ImageUp className="h-4 w-4" aria-hidden="true" />}
             >
-              Foto do QR
+              Foto / Galeria
             </Button>
           </div>
           <Button
@@ -290,7 +388,6 @@ export default function QrCameraScannerModal({
           ref={fileInputRef}
           type="file"
           accept="image/*"
-          capture="environment"
           className="sr-only"
           aria-label="Selecionar ou fotografar imagem do QR Code"
           onChange={handlePhotoUpload}

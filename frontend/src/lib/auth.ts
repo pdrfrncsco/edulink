@@ -71,17 +71,46 @@ export function clearAuthSession(): void {
   localStorage.removeItem(USER_KEY);
 }
 
-async function tryRefreshAccessToken(): Promise<string | null> {
+async function fetchWithOptionalTimeout(
+  input: string,
+  init: RequestInit,
+  timeoutMs?: number
+): Promise<Response> {
+  if (!timeoutMs || typeof AbortController === 'undefined') {
+    return fetch(input, init);
+  }
+  const controller = new AbortController();
+  const externalSignal = init.signal;
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', () => controller.abort(), { once: true });
+    }
+  }
+  const timerId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timerId);
+  }
+}
+
+async function tryRefreshAccessToken(timeoutMs?: number): Promise<string | null> {
   if (typeof window === 'undefined') return null;
   const refresh = localStorage.getItem(REFRESH_KEY);
   if (!refresh) return null;
 
   try {
-    const res = await fetch(`${API_BASE}/auth/refresh/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh }),
-    });
+    const res = await fetchWithOptionalTimeout(
+      `${API_BASE}/auth/refresh/`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh }),
+      },
+      timeoutMs
+    );
     if (!res.ok) {
       clearAuthSession();
       return null;
@@ -98,19 +127,23 @@ async function tryRefreshAccessToken(): Promise<string | null> {
   return null;
 }
 
-export async function authFetch(path: string, init: RequestInit = {}): Promise<Response> {
+export async function authFetch(
+  path: string,
+  init: RequestInit & { timeoutMs?: number } = {}
+): Promise<Response> {
+  const { timeoutMs, ...fetchInit } = init;
   const token = getAccessToken();
-  const headers = new Headers(init.headers || {});
+  const headers = new Headers(fetchInit.headers || {});
   if (token && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  let res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  let res = await fetchWithOptionalTimeout(`${API_BASE}${path}`, { ...fetchInit, headers }, timeoutMs);
   if (res.status === 401) {
-    const refreshed = await tryRefreshAccessToken();
+    const refreshed = await tryRefreshAccessToken(timeoutMs);
     if (refreshed) {
       headers.set('Authorization', `Bearer ${refreshed}`);
-      res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+      res = await fetchWithOptionalTimeout(`${API_BASE}${path}`, { ...fetchInit, headers }, timeoutMs);
     }
   }
   return res;

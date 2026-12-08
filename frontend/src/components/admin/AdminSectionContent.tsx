@@ -22,6 +22,7 @@ interface AdminSectionContentProps {
   isPlatformAdmin: boolean;
   erpFeatureEnabled: boolean;
   benefitsFeatureEnabled: boolean;
+  onlinePaymentsFeatureEnabled: boolean;
   schools: School[];
   schoolsLoading: boolean;
   selectedSchoolId: string;
@@ -40,6 +41,7 @@ export default function AdminSectionContent({
   isPlatformAdmin,
   erpFeatureEnabled,
   benefitsFeatureEnabled,
+  onlinePaymentsFeatureEnabled,
   schools,
   schoolsLoading,
   selectedSchoolId,
@@ -148,6 +150,7 @@ export default function AdminSectionContent({
           userRole={surfaceMode === 'ops' ? authUser.role : 'SCHOOL_SECRETARY'}
           onFeedback={onFeedback}
           enableBenefitsClub={benefitsFeatureEnabled}
+          enableOnlinePayments={onlinePaymentsFeatureEnabled}
         />
       );
     default:

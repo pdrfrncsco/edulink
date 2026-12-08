@@ -11,6 +11,7 @@ interface SubscriptionFormProps {
   plans: ExtendedPlan[];
   selectedPlan: CommercialPlan['code'];
   payMethod: PayMethod;
+  allowOnlinePayments?: boolean;
   customerPhone: string;
   busy: boolean;
   onChangePlan: (plan: CommercialPlan['code']) => void;
@@ -25,6 +26,7 @@ export default function SubscriptionForm({
   plans,
   selectedPlan,
   payMethod,
+  allowOnlinePayments = true,
   customerPhone,
   busy,
   onChangePlan,
@@ -79,9 +81,13 @@ export default function SubscriptionForm({
             value={payMethod}
             onChange={(e) => onChangePayMethod(e.target.value as PayMethod)}
           >
-            <option value="MULTICAIXA_EXPRESS">Multicaixa Express</option>
-            <option value="KWIK">KWiK (Transferência Instantânea)</option>
             <option value="BANK_TRANSFER">Transferência IBAN</option>
+            {allowOnlinePayments && (
+              <>
+                <option value="MULTICAIXA_EXPRESS">Multicaixa Express</option>
+                <option value="KWIK">KWiK (Transferência Instantânea)</option>
+              </>
+            )}
           </Select>
         )}
       </FormField>

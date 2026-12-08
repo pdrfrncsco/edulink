@@ -30,6 +30,7 @@ from .services.keycloak_service import KeycloakAdminService, KeycloakSyncError
 
 class LoginAPIView(APIView):
     """Autenticação de Secretaria, Professores, Alunos e Administração EduLink via JWT."""
+    authentication_classes = []
     permission_classes = [AllowAny]
     throttle_scope = 'auth_sensitive'
 
@@ -41,6 +42,7 @@ class LoginAPIView(APIView):
 
 class RegisterSecretaryAPIView(APIView):
     """Regista uma nova conta de Secretaria Escolar antes do onboarding da escola."""
+    authentication_classes = []
     permission_classes = [AllowAny]
     throttle_scope = 'auth_sensitive'
 
@@ -54,6 +56,7 @@ class RegisterSecretaryAPIView(APIView):
 
 class ActivateAcademicAccountAPIView(APIView):
     """Permite a um estudante/professor importado via CSV definir palavra-passe e entrar no PWA."""
+    authentication_classes = []
     permission_classes = [AllowAny]
     throttle_scope = 'auth_sensitive'
 
@@ -66,6 +69,7 @@ class ActivateAcademicAccountAPIView(APIView):
 
 class PasswordResetRequestAPIView(APIView):
     """Envia instruções de redefinição de palavra-passe por e-mail sem expor se a conta existe."""
+    authentication_classes = []
     permission_classes = [AllowAny]
     throttle_scope = 'auth_sensitive'
 
@@ -86,6 +90,7 @@ class PasswordResetRequestAPIView(APIView):
 
 class PasswordResetConfirmAPIView(APIView):
     """Confirma o token de redefinição e atualiza a palavra-passe do utilizador."""
+    authentication_classes = []
     permission_classes = [AllowAny]
     throttle_scope = 'auth_sensitive'
 

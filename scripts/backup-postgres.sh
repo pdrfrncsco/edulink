@@ -6,10 +6,17 @@ set -euo pipefail
 #   0 2 * * * /srv/edulink/scripts/backup-postgres.sh >> /var/log/edulink-backup.log 2>&1
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ -f "$ROOT_DIR/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$ROOT_DIR/.env"
+  set +a
+fi
+
 BACKUP_DIR="${BACKUP_DIR:-$ROOT_DIR/backups}"
 DB_CONTAINER="${EDULINK_DB_CONTAINER:-edulink_db}"
 POSTGRES_DB="${POSTGRES_DB:-edulink}"
-POSTGRES_USER="${POSTGRES_USER:-edulink}"
+POSTGRES_USER="${POSTGRES_USER:-edulink_admin}"
 RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-14}"
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
 

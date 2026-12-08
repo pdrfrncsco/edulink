@@ -18,6 +18,7 @@ class BenefitsClubTests(TestCase):
             alvara_med_mescti='Alvará 303/2026',
             domain='impviana.edu.ao',
             contact_email='sec@impviana.edu.ao',
+            enable_benefits_club=True,
         )
         self.student_acc = AcademicUser.objects.create(
             school=self.school,
@@ -364,7 +365,8 @@ class BenefitsClubTests(TestCase):
         self.assertEqual(get_svg['X-Content-Type-Options'], 'nosniff')
         self.assertIn("default-src 'none'", get_svg['Content-Security-Policy'])
         svg_payload = b''.join(get_svg.streaming_content)
-        get_svg.close()
+        if getattr(get_svg, 'file_to_stream', None) and not get_svg.file_to_stream.closed:
+            get_svg.file_to_stream.close()
         self.assertIn(b'<svg', svg_payload)
 
         showcase = anon.get('/api/v1/benefits/public-showcase/')
@@ -403,3 +405,32 @@ class BenefitsClubTests(TestCase):
         self.assertIn(res.status_code, (200, 204))
         allow_headers = res.headers.get('Access-Control-Allow-Headers', '').lower()
         self.assertIn('x-partner-api-key', allow_headers)
+
+    def test_benefits_catalog_and_portal_redeem_blocked_when_flag_disabled(self):
+        self.school.enable_benefits_club = False
+        self.school.save(update_fields=['enable_benefits_club'])
+
+        student_client = APIClient()
+        student_client.force_authenticate(user=self.student_login)
+
+        cat_res = student_client.get('/api/v1/benefits/catalog/')
+        self.assertEqual(cat_res.status_code, 200)
+        self.assertEqual(cat_res.json(), [])
+
+        redeem_res = student_client.post(
+            '/api/v1/benefits/redeem/',
+            {'offer_id': str(self.offer_free.id)},
+            format='json',
+        )
+        self.assertEqual(redeem_res.status_code, 403)
+
+        # Parceiro POS presencial continua a validar cartão QR válido
+        anon = APIClient()
+        token = generate_passport_token(self.student_acc, self.student_enroll)
+        pos_res = anon.post(
+            '/api/v1/benefits/redeem/',
+            {'offer_id': str(self.offer_free.id), 'passport_token': token},
+            format='json',
+            HTTP_X_PARTNER_API_KEY=self.partner_key,
+        )
+        self.assertEqual(pos_res.status_code, 201)

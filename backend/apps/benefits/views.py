@@ -122,7 +122,11 @@ class BenefitCatalogAPIView(generics.ListAPIView):
 
     def get_queryset(self):
         qs = BenefitOffer.objects.select_related('partner').filter(is_active=True, partner__is_active=True)
+        if is_platform_admin(self.request.user):
+            return qs
         profile = get_user_profile(self.request.user)
+        if profile and profile.school and not profile.school.enable_benefits_club:
+            return qs.none()
         if profile and profile.academic_user:
             role = profile.academic_user.role
             eligible_ids = [
@@ -183,6 +187,11 @@ class BenefitRedeemAPIView(APIView):
             if not profile or not profile.academic_user_id:
                 raise PermissionDenied('Apenas titulares académicos (Estudantes/Docentes) podem resgatar benefícios.')
             academic_user = AcademicUser.objects.select_related('school').filter(id=profile.academic_user_id).first()
+            if academic_user and not academic_user.school.enable_benefits_club:
+                return Response(
+                    {'detail': 'O Clube de Benefícios não está ativo para esta instituição.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
 
         if not academic_user or not academic_user.is_active:
             return Response({'detail': 'Conta académica inativa.'}, status=status.HTTP_403_FORBIDDEN)
@@ -223,6 +232,8 @@ class BenefitRedemptionViewSet(viewsets.ReadOnlyModelViewSet):
             return qs
         profile = get_user_profile(self.request.user)
         if not profile:
+            return qs.none()
+        if profile.school and not profile.school.enable_benefits_club:
             return qs.none()
         if profile.academic_user_id:
             return qs.filter(user_id=profile.academic_user_id)

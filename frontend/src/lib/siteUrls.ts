@@ -1,4 +1,18 @@
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+const DEV_TUNNEL_SUFFIXES = [
+  '.trycloudflare.com',
+  '.ngrok-free.app',
+  '.ngrok-free.dev',
+  '.ngrok.io',
+  '.loca.lt',
+];
+
+function isLocalRootConfigured(): boolean {
+  const raw = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || '').trim().toLowerCase();
+  if (!raw) return true;
+  const host = raw.replace(/^https?:\/\//, '').split('/')[0].split(':')[0];
+  return LOCAL_HOSTNAMES.has(host) || host.endsWith('.localhost');
+}
 
 /**
  * Remove protocolo, barra final e porta de um hostname.
@@ -14,12 +28,21 @@ export function stripHostPort(rawHost: string): string {
 }
 
 /**
- * Verifica se o host atual corresponde ao ambiente local (localhost / 127.0.0.1 / *.localhost).
+ * Reconhece URLs temporárias de túnel HTTPS (Cloudflare Tunnel / ngrok) apenas em dev local.
+ */
+export function isDevTunnelHost(rawHost?: string | null): boolean {
+  if (!rawHost || !isLocalRootConfigured()) return false;
+  const host = stripHostPort(rawHost);
+  return DEV_TUNNEL_SUFFIXES.some((suffix) => host.endsWith(suffix));
+}
+
+/**
+ * Verifica se o host atual corresponde ao ambiente local (localhost / 127.0.0.1 / *.localhost / túnel dev).
  */
 export function isLocalHost(rawHost?: string | null): boolean {
   if (!rawHost) return false;
   const host = stripHostPort(rawHost);
-  return LOCAL_HOSTNAMES.has(host) || host.endsWith('.localhost');
+  return LOCAL_HOSTNAMES.has(host) || host.endsWith('.localhost') || isDevTunnelHost(host);
 }
 
 export function isClientLocalHost(): boolean {
@@ -85,6 +108,10 @@ export function buildAppOrigin(requestHost?: string | null): string {
   }
 
   if (requestHost && isAllowedAppHost(requestHost)) {
+    if (isDevTunnelHost(requestHost)) {
+      const clean = requestHost.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
+      return `https://${clean}`;
+    }
     if (isLocalHost(requestHost)) {
       const clean = requestHost.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
       return `http://${clean}`;

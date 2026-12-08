@@ -445,6 +445,11 @@ class DemoLeadViewSet(ActionScopedThrottleMixin, viewsets.ModelViewSet):
     queryset = DemoLead.objects.all()
     action_throttle_scopes = {'create': 'public_lead'}
 
+    def get_authenticators(self):
+        if getattr(self, 'request', None) and self.request.method == 'POST':
+            return []
+        return super().get_authenticators()
+
     def get_permissions(self):
         if self.action == 'create':
             return [AllowAny()]
@@ -506,13 +511,25 @@ class SystemHealthAPIView(APIView):
                 redis_status = 'error'
                 redis_error = str(exc)[:200]
 
+        storage_backend = (getattr(settings, 'PRIVATE_STORAGE_BACKEND', 'filesystem') or 'filesystem').strip().lower()
         private_root = str(getattr(settings, 'PRIVATE_STORAGE_ROOT', ''))
         storage_writable = False
-        try:
-            os.makedirs(private_root, exist_ok=True)
-            storage_writable = os.access(private_root, os.W_OK)
-        except Exception:
-            storage_writable = False
+        storage_detail = ''
+        if storage_backend == 's3':
+            try:
+                from apps.core.storage import build_private_document_storage
+                build_private_document_storage()
+                storage_writable = True
+            except Exception as exc:
+                storage_writable = False
+                storage_detail = str(exc)[:200]
+        else:
+            try:
+                os.makedirs(private_root, exist_ok=True)
+                storage_writable = os.access(private_root, os.W_OK)
+            except Exception as exc:
+                storage_writable = False
+                storage_detail = str(exc)[:200]
 
         return Response({
             'debug_mode': bool(settings.DEBUG),
@@ -526,8 +543,10 @@ class SystemHealthAPIView(APIView):
                 'error': redis_error,
             },
             'private_storage': {
+                'backend': storage_backend,
                 'status': 'ok' if storage_writable else 'error',
                 'writable': storage_writable,
+                'error': storage_detail,
             },
             'celery_beat_tasks': list(getattr(settings, 'CELERY_BEAT_SCHEDULE', {}).keys()),
             'queues': {

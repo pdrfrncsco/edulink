@@ -2,11 +2,17 @@ import json
 import secrets
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.permissions import IsPlatformAdminOrSchoolSecretary, TenantScopedMixin
+from apps.core.permissions import (
+    IsPlatformAdminOrSchoolSecretary,
+    TenantScopedMixin,
+    get_user_profile,
+    is_platform_admin,
+)
 from .models import ERPConnection, ERPSyncEvent
 from .serializers import ERPConnectionSerializer, ERPSyncEventSerializer
 from .services.adapters import ERPAdapterError, parse_erp_payload, verify_erp_signature
@@ -15,12 +21,24 @@ from .services.processor import process_erp_event
 from .tasks import process_erp_webhook_event_task
 
 
+def _ensure_erp_feature_enabled(request) -> None:
+    if is_platform_admin(request.user):
+        return
+    profile = get_user_profile(request.user)
+    if profile and profile.school and not profile.school.enable_erp_sync:
+        raise PermissionDenied('A sincronização ERP (Fase 2) encontra-se desativada para esta instituição.')
+
+
 class ERPConnectionViewSet(TenantScopedMixin, viewsets.ModelViewSet):
     """Gestão das ligações B2B2B com KLASSE, SysPortal e Kacennu isolada por escola."""
     queryset = ERPConnection.objects.select_related('school').all()
     serializer_class = ERPConnectionSerializer
     permission_classes = [IsPlatformAdminOrSchoolSecretary]
     filterset_fields = ['school', 'provider', 'is_active', 'last_sync_status']
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        _ensure_erp_feature_enabled(request)
 
     @action(detail=True, methods=['post'], url_path='reveal-secret')
     def reveal_secret(self, request, pk=None):
@@ -85,12 +103,17 @@ class ERPSyncEventViewSet(TenantScopedMixin, viewsets.ReadOnlyModelViewSet):
     filterset_fields = ['school', 'connection', 'provider', 'event_type', 'processing_status']
     search_fields = ['event_id', 'affected_user__institutional_email', 'detail']
 
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        _ensure_erp_feature_enabled(request)
+
 
 class ERPWebhookInboundAPIView(APIView):
     """
     Endpoint público para receção de webhooks assinados (HMAC-SHA256)
     provenientes dos ERPs locais angolanos (KLASSE, SysPortal, Kacennu).
     """
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request, provider: str, connection_id):
@@ -102,6 +125,11 @@ class ERPWebhookInboundAPIView(APIView):
             return Response({'detail': 'Ligação ERP não encontrada.'}, status=status.HTTP_404_NOT_FOUND)
         if not conn.is_active:
             return Response({'detail': 'Ligação ERP desativada.'}, status=status.HTTP_403_FORBIDDEN)
+        if not conn.school.enable_erp_sync:
+            return Response(
+                {'detail': 'Sincronização ERP desativada para esta instituição.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         raw_body = request.body or b''
         signature = (

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import {
   Button,
@@ -29,6 +29,7 @@ import {
 interface SubscriptionsPanelProps {
   schoolId: string;
   isPlatformAdmin: boolean;
+  enableOnlinePayments?: boolean;
   plans: ExtendedPlan[];
   subscriptions: ExtendedSubscription[];
   payments: ExtendedPayment[];
@@ -44,6 +45,7 @@ interface SubscriptionsPanelProps {
 export default function SubscriptionsPanel({
   schoolId,
   isPlatformAdmin,
+  enableOnlinePayments = true,
   plans,
   subscriptions,
   payments,
@@ -54,8 +56,17 @@ export default function SubscriptionsPanel({
   onReload,
   onFeedback,
 }: SubscriptionsPanelProps) {
+  const allowOnline = isPlatformAdmin || enableOnlinePayments;
   const [selectedPlan, setSelectedPlan] = useState<CommercialPlan['code']>('ESSENCIAL');
-  const [payMethod, setPayMethod] = useState<PayMethod>('MULTICAIXA_EXPRESS');
+  const [payMethod, setPayMethod] = useState<PayMethod>(
+    allowOnline ? 'MULTICAIXA_EXPRESS' : 'BANK_TRANSFER'
+  );
+
+  useEffect(() => {
+    if (!allowOnline && payMethod !== 'BANK_TRANSFER') {
+      setPayMethod('BANK_TRANSFER');
+    }
+  }, [allowOnline, payMethod]);
   const [customerPhone, setCustomerPhone] = useState('');
   const [sandboxConfirmPayment, setSandboxConfirmPayment] = useState<ExtendedPayment | null>(null);
   const [ibanConfirmPayment, setIbanConfirmPayment] = useState<ExtendedPayment | null>(null);
@@ -217,6 +228,7 @@ export default function SubscriptionsPanel({
       plans={plans}
       selectedPlan={selectedPlan}
       payMethod={payMethod}
+      allowOnlinePayments={allowOnline}
       customerPhone={customerPhone}
       busy={busy}
       onChangePlan={setSelectedPlan}

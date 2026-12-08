@@ -43,6 +43,7 @@ from apps.core.permissions import (
     get_user_profile,
     is_platform_admin,
 )
+from apps.core.uploads import validate_document_upload
 from apps.tenants.services.audit import record_audit_log
 
 
@@ -171,7 +172,16 @@ class KwanzaPaymentViewSet(TenantScopedMixin, viewsets.ModelViewSet):
             sub = SchoolSubscription.objects.select_related('school').filter(id=subscription_id).first()
             if not sub:
                 return Response({'detail': 'Subscrição não encontrada.'}, status=status.HTTP_404_NOT_FOUND)
-            _resolve_authorized_school(request.user, sub.school)
+            school = _resolve_authorized_school(request.user, sub.school)
+            if (
+                not is_platform_admin(request.user)
+                and method != KwanzaPayment.Method.BANK_TRANSFER
+                and not school.enable_online_payments
+            ):
+                raise PermissionDenied(
+                    'Pagamentos online (Multicaixa Express / KWiK) não estão ativos para esta instituição. '
+                    'Utilize Transferência Bancária (IBAN).'
+                )
             payment = initiate_kwanza_payment(
                 amount_aoa=sub.annual_price_aoa,
                 payment_method=method,
@@ -198,6 +208,12 @@ class KwanzaPaymentViewSet(TenantScopedMixin, viewsets.ModelViewSet):
                 raise PermissionDenied('Apenas titulares académicos podem adquirir pacotes do Clube de Benefícios.')
             if not academic_user.is_active or not academic_user.school.is_active:
                 raise PermissionDenied('A sua matrícula encontra-se suspensa ou inativa.')
+            if not academic_user.school.enable_benefits_club:
+                raise PermissionDenied('O Clube de Benefícios não está ativo para esta instituição.')
+            if not academic_user.school.enable_online_payments:
+                raise PermissionDenied(
+                    'Pagamentos online (Multicaixa Express / KWiK) não estão ativos no portal desta instituição.'
+                )
 
             payment = initiate_kwanza_payment(
                 amount_aoa=offer.price_aoa,
@@ -279,11 +295,9 @@ class KwanzaPaymentViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         uploaded = request.FILES.get('file') or request.FILES.get('proof')
         if not uploaded:
             raise ValidationError({'file': 'Anexe o comprovativo de transferência bancária (PDF ou imagem).'})
-        if uploaded.size > 5 * 1024 * 1024:
-            raise ValidationError({'file': 'O comprovativo excede o limite de 5 MB.'})
-        ext = Path(uploaded.name or '').suffix.lower().lstrip('.')
-        if ext not in {'pdf', 'png', 'jpg', 'jpeg'}:
-            raise ValidationError({'file': 'Formato inválido. Utilize PDF, PNG ou JPG.'})
+        ok, error_msg = validate_document_upload(uploaded, max_bytes=5 * 1024 * 1024)
+        if not ok:
+            raise ValidationError({'file': error_msg})
 
         if payment.transfer_proof:
             payment.transfer_proof.delete(save=False)
@@ -335,6 +349,7 @@ class KwanzaWebhookAPIView(APIView):
     Multicaixa Express / KWiK.
     """
 
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):

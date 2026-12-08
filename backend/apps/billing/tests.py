@@ -30,6 +30,8 @@ class BillingKwanzasAndAGTTests(TestCase):
             alvara_med_mescti='Alvará 101/2026',
             domain='luandasul.edu.ao',
             contact_email='sec@luandasul.edu.ao',
+            enable_benefits_club=True,
+            enable_online_payments=True,
         )
         self.school_b = School.objects.create(
             name='Escola <script>alert(1)</script> Huambo',
@@ -37,6 +39,8 @@ class BillingKwanzasAndAGTTests(TestCase):
             alvara_med_mescti='Alvará 202/2026',
             domain='huambo.edu.ao',
             contact_email='sec@huambo.edu.ao',
+            enable_benefits_club=True,
+            enable_online_payments=True,
         )
         self.sec_a = get_user_model().objects.create_user(username='sec_ls', password='Password123!')
         UserProfile.objects.create(user=self.sec_a, role=UserProfile.Role.SCHOOL_SECRETARY, school=self.school_a)
@@ -472,4 +476,53 @@ class BillingKwanzasAndAGTTests(TestCase):
         self.assertEqual(second['reminded'], 0)
         self.assertEqual(second['skipped_recent'], 1)
         self.assertEqual(len(mail.outbox), 1)
+
+    def test_pilot_school_with_online_payments_disabled_allows_iban_but_blocks_mcx_kwik(self):
+        self.school_a.enable_online_payments = False
+        self.school_a.save(update_fields=['enable_online_payments'])
+
+        client_a = APIClient()
+        client_a.force_authenticate(user=self.sec_a)
+        sub_res = client_a.post(
+            '/api/v1/billing/subscriptions/',
+            {'school': str(self.school_a.id), 'plan_code': 'SETUP_DIGITAL'},
+            format='json',
+        )
+        sub_id = sub_res.json()['id']
+
+        # MCX/KWiK bloqueado quando enable_online_payments=False
+        mcx_res = client_a.post(
+            '/api/v1/billing/payments/',
+            {'subscription': sub_id, 'payment_method': 'MULTICAIXA_EXPRESS', 'customer_phone': '+244923000111'},
+            format='json',
+        )
+        self.assertEqual(mcx_res.status_code, 403)
+
+        # Transferência IBAN continua disponível para escola piloto
+        iban_res = client_a.post(
+            '/api/v1/billing/payments/',
+            {'subscription': sub_id, 'payment_method': 'BANK_TRANSFER'},
+            format='json',
+        )
+        self.assertEqual(iban_res.status_code, 201)
+
+        # Estudante também não pode iniciar KWiK quando enable_online_payments=False
+        partner = BenefitPartner.objects.create(
+            name='Africell Pilot',
+            category=BenefitPartner.Category.TELECOM,
+            discount_label='20% Dados',
+        )
+        offer = BenefitOffer.objects.create(
+            partner=partner,
+            title='Pacote Teste Piloto',
+            price_aoa=Decimal('2000.00'),
+        )
+        student_client = APIClient()
+        student_client.force_authenticate(user=self.student_user)
+        stu_res = student_client.post(
+            '/api/v1/billing/payments/',
+            {'benefit_offer': str(offer.id), 'payment_method': 'KWIK'},
+            format='json',
+        )
+        self.assertEqual(stu_res.status_code, 403)
 

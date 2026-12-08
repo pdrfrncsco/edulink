@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isDevTunnelHost } from './lib/siteUrls';
 
 const ROOT_DOMAIN = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'edulink.ao')
   .toLowerCase()
@@ -75,7 +76,10 @@ export default function middleware(req: NextRequest) {
   }
 
   // Identificação estrita dos hosts da infraestrutura EduLink
-  const isRootHost = hostname === ROOT_DOMAIN || LOCAL_ROOT_HOSTS.has(hostname);
+  const isRootHost =
+    hostname === ROOT_DOMAIN ||
+    LOCAL_ROOT_HOSTS.has(hostname) ||
+    isDevTunnelHost(hostname);
   const isOpsHost = hostname === `ops.${ROOT_DOMAIN}` || hostname === 'ops.localhost';
   const isAdminHost = hostname === `admin.${ROOT_DOMAIN}` || hostname === 'admin.localhost';
   const isPortalHost = hostname === `portal.${ROOT_DOMAIN}` || hostname === 'portal.localhost';

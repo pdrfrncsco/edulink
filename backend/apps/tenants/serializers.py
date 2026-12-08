@@ -3,6 +3,8 @@ from pathlib import Path
 from django.utils.text import slugify
 from rest_framework import serializers
 
+from apps.core.uploads import validate_document_upload
+
 from .models import (
     RESERVED_PREVIEW_SLUGS,
     CloudIntegration,
@@ -69,9 +71,9 @@ class OnboardingDocumentSerializer(serializers.ModelSerializer):
         return data
 
     def validate_file(self, value):
-        max_size_bytes = 10 * 1024 * 1024  # 10 MB
-        if value.size > max_size_bytes:
-            raise serializers.ValidationError('O ficheiro excede o limite máximo de 10 MB.')
+        ok, error_msg = validate_document_upload(value, max_bytes=10 * 1024 * 1024)
+        if not ok:
+            raise serializers.ValidationError(error_msg)
         return value
 
 

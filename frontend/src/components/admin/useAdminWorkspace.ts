@@ -141,6 +141,9 @@ export function useAdminWorkspace(surfaceMode: 'admin' | 'ops') {
   const benefitsFeatureEnabled =
     isPlatformAdmin ||
     Boolean(activeSchool?.enable_benefits_club || authUser?.enable_benefits_club);
+  const onlinePaymentsFeatureEnabled =
+    isPlatformAdmin ||
+    Boolean(activeSchool?.enable_online_payments || authUser?.enable_online_payments);
 
   const navItems = useMemo(
     () =>
@@ -183,6 +186,7 @@ export function useAdminWorkspace(surfaceMode: 'admin' | 'ops') {
     hasSchool,
     erpFeatureEnabled,
     benefitsFeatureEnabled,
+    onlinePaymentsFeatureEnabled,
     navItems,
     syncSession,
     loadSchools,

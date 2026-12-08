@@ -39,8 +39,16 @@ function VerifyContent() {
     }
 
     setLoading(true);
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timerId = controller ? window.setTimeout(() => controller.abort(), 8000) : null;
     try {
-      const res = await fetch(`${API_BASE}/passport/verify/?token=${encodeURIComponent(token)}`);
+      const res = await fetch(`${API_BASE}/passport/verify/?token=${encodeURIComponent(token)}`, {
+        signal: controller?.signal,
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json') || res.status >= 500) {
+        throw new Error('Servidor indisponível');
+      }
       const data = await res.json();
       setResult(data);
     } catch {
@@ -51,6 +59,7 @@ function VerifyContent() {
           'Não foi possível contactar o servidor de verificação EduLink. Verifique a ligação à internet e tente novamente.',
       });
     } finally {
+      if (timerId !== null) window.clearTimeout(timerId);
       setLoading(false);
     }
   }, [token]);

@@ -92,6 +92,7 @@ export function usePortalSession() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user_id: user.academic_user.id }),
+        timeoutMs: 5000,
       });
 
       if (issueRes.status === 401 || issueRes.status === 403) {
@@ -173,7 +174,7 @@ export function usePortalSession() {
     if (cachedUser) setAuthUser(cachedUser);
 
     try {
-      const meRes = await authFetch('/auth/me/');
+      const meRes = await authFetch('/auth/me/', { timeoutMs: 5000 });
       if (meRes.status === 401 || meRes.status === 403) {
         throw new AuthSessionError('Sessão expirada ou acesso suspenso.', meRes.status);
       }

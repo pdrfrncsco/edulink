@@ -26,6 +26,7 @@ class ERPSyncTests(TestCase):
             alvara_med_mescti='Alvará 2026',
             domain='talatona.edu.ao',
             contact_email='sec@talatona.edu.ao',
+            enable_erp_sync=True,
         )
         self.school_b = School.objects.create(
             name='Colégio Benguela',
@@ -218,3 +219,26 @@ class ERPSyncTests(TestCase):
             res_on = poll_all_active_erps_task()
             self.assertEqual(res_on['queued_connections'], 1)
             mock_delay.assert_called_once_with(str(self.conn_klasse.id))
+
+    def test_erp_endpoints_and_webhook_blocked_when_feature_flag_disabled(self):
+        self.school_a.enable_erp_sync = False
+        self.school_a.save(update_fields=['enable_erp_sync'])
+
+        client = APIClient()
+        client.force_authenticate(user=self.sec_a)
+        self.assertEqual(client.get('/api/v1/erp-sync/connections/').status_code, 403)
+        self.assertEqual(
+            client.post(f"/api/v1/erp-sync/connections/{self.conn_kacennu.id}/simulate-event/", {}, format='json').status_code,
+            403,
+        )
+
+        anon = APIClient()
+        payload = json.dumps({'event_id': 'evt-blocked', 'evento': 'matricula.criada', 'aluno': {'bi': '001'}}).encode('utf-8')
+        secret = self.conn_klasse.get_webhook_secret()
+        wh_res = anon.post(
+            f"/api/v1/erp-sync/webhook/klasse/{self.conn_klasse.id}/",
+            data=payload,
+            content_type='application/json',
+            HTTP_X_EDULINK_SIGNATURE=sign_payload(secret, payload),
+        )
+        self.assertEqual(wh_res.status_code, 403)

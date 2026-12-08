@@ -6,6 +6,7 @@ from django.http import FileResponse
 
 ALLOWED_RASTER_EXTENSIONS = {'png', 'jpg', 'jpeg', 'webp'}
 ALLOWED_LOGO_EXTENSIONS = ALLOWED_RASTER_EXTENSIONS | {'svg'}
+ALLOWED_DOCUMENT_EXTENSIONS = {'pdf', 'png', 'jpg', 'jpeg'}
 
 _FORBIDDEN_SVG_TAGS = {
     'script',
@@ -95,6 +96,39 @@ def validate_logo_upload(
         uploaded_file.seek(pos)
     if not _is_valid_raster_header(head, ext):
         return False, 'Formato inválido. O conteúdo do ficheiro não corresponde a uma imagem válida.'
+    return True, ''
+
+
+def validate_document_upload(
+    uploaded_file,
+    *,
+    max_bytes: int = 10 * 1024 * 1024,
+) -> tuple[bool, str]:
+    """
+    Valida tamanho, extensão e assinatura binária (magic bytes) para comprovativos
+    legais de onboarding (PDF, PNG, JPG/JPEG) e talões IBAN.
+    """
+    if not uploaded_file:
+        return False, 'Envie um ficheiro digitalizado (PDF, PNG ou JPG).'
+    if uploaded_file.size > max_bytes:
+        return False, f'O ficheiro excede o limite máximo de {max_bytes // (1024 * 1024)} MB.'
+
+    ext = Path(uploaded_file.name or '').suffix.lower().lstrip('.')
+    if ext not in ALLOWED_DOCUMENT_EXTENSIONS:
+        return False, 'Formato inválido. Utilize PDF, PNG ou JPG.'
+
+    pos = uploaded_file.tell() if hasattr(uploaded_file, 'tell') else 0
+    head = uploaded_file.read(32)
+    if hasattr(uploaded_file, 'seek'):
+        uploaded_file.seek(pos)
+
+    if ext == 'pdf':
+        if not head.lstrip().startswith(b'%PDF-'):
+            return False, 'Ficheiro PDF inválido ou corrompido (assinatura %PDF- ausente).'
+        return True, ''
+
+    if not _is_valid_raster_header(head, ext):
+        return False, 'Conteúdo inválido. A imagem não corresponde a um ficheiro PNG ou JPG válido.'
     return True, ''
 
 

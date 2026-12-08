@@ -587,3 +587,33 @@ class Sprint2OnboardingPipelineDomainNullTests(TestCase):
 
         self.assertEqual(sec_client.delete(f'/api/v1/tenants/{self.school.id}/logo/').status_code, 200)
 
+    def test_onboarding_document_rejects_spoofed_magic_bytes_and_storage_factory_supports_s3(self):
+        from django.core.exceptions import ImproperlyConfigured
+        from django.core.files.storage import FileSystemStorage
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        from apps.core.storage import build_private_document_storage
+        from apps.tenants.models import OnboardingDocument
+
+        sec_client = APIClient()
+        sec_client.force_authenticate(user=self.secretary)
+
+        with override_settings(PRIVATE_STORAGE_ROOT=self._media_tmp, MEDIA_ROOT=self._media_tmp):
+            fake_pdf = SimpleUploadedFile('alvara.pdf', b'<script>alert(1)</script>', content_type='application/pdf')
+            bad_res = sec_client.post(
+                f'/api/v1/tenants/{self.school.id}/documents/',
+                {'doc_type': OnboardingDocument.DocumentType.ALVARA_MED_MESCTI, 'file': fake_pdf},
+                format='multipart',
+            )
+            self.assertEqual(bad_res.status_code, 400)
+            self.assertIsInstance(build_private_document_storage(), FileSystemStorage)
+
+        with override_settings(
+            PRIVATE_STORAGE_BACKEND='s3',
+            PRIVATE_S3_BUCKET_NAME='',
+            PRIVATE_S3_ACCESS_KEY_ID='',
+            PRIVATE_S3_SECRET_ACCESS_KEY='',
+        ):
+            with self.assertRaises(ImproperlyConfigured):
+                build_private_document_storage()
+

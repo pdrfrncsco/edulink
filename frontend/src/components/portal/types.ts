@@ -101,6 +101,9 @@ export class AuthSessionError extends Error {
 export function isNetworkFailure(err: unknown): boolean {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
   if (err instanceof AuthSessionError) return false;
+  if (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError')) {
+    return true;
+  }
   return err instanceof TypeError;
 }
 

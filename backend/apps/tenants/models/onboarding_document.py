@@ -1,19 +1,16 @@
 from pathlib import Path
 
 from django.conf import settings
-from django.core.files.storage import FileSystemStorage
 from django.core.validators import FileExtensionValidator
 from django.db import models
-
 from apps.core.models import TimeStampedModel, UUIDModel
+from apps.core.storage import build_private_document_storage
 from .school import School
 
 
-def get_private_document_storage() -> FileSystemStorage:
+def get_private_document_storage():
     """Armazenamento privado fora de MEDIA_ROOT para documentos legais (Alvará, NIF, BI)."""
-    root = getattr(settings, 'PRIVATE_STORAGE_ROOT', None) or (Path(settings.BASE_DIR) / 'private_storage')
-    Path(root).mkdir(parents=True, exist_ok=True)
-    return FileSystemStorage(location=str(root))
+    return build_private_document_storage()
 
 
 get_private_document_storage.__module__ = 'apps.tenants.models'

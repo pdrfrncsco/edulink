@@ -1,13 +1,41 @@
-const STATIC_CACHE = 'edulink-static-v3';
-const PAGE_CACHE = 'edulink-pages-v3';
+const STATIC_CACHE = 'edulink-static-v4';
+const PAGE_CACHE = 'edulink-pages-v4';
 const ALLOWED_CACHES = [STATIC_CACHE, PAGE_CACHE];
 const PRECACHE_URLS = ['/portal', '/manifest.webmanifest'];
+const PORTAL_NETWORK_TIMEOUT_MS = 3500;
+
 const IS_LOCAL_DEV_HOST =
-  self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1';
+  self.location.hostname === 'localhost' ||
+  self.location.hostname === '127.0.0.1' ||
+  self.location.hostname.endsWith('.localhost') ||
+  self.location.hostname.endsWith('.trycloudflare.com') ||
+  self.location.hostname.endsWith('.ngrok-free.app');
+
+function fetchWithTimeout(request, timeoutMs) {
+  if (typeof AbortController === 'undefined') {
+    return fetch(request);
+  }
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(request, { signal: controller.signal }).finally(() => clearTimeout(timerId));
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(PAGE_CACHE).then((cache) => cache.addAll(PRECACHE_URLS))
+    caches.open(PAGE_CACHE).then((cache) =>
+      Promise.allSettled(
+        PRECACHE_URLS.map((url) =>
+          fetchWithTimeout(new Request(url, { cache: 'reload' }), PORTAL_NETWORK_TIMEOUT_MS).then(
+            (response) => {
+              if (response && response.ok) {
+                return cache.put(url, response);
+              }
+              return undefined;
+            }
+          )
+        )
+      )
+    )
   );
   self.skipWaiting();
 });
@@ -54,13 +82,12 @@ self.addEventListener('fetch', (event) => {
   }
 
   // 1. Assets estáticos do Next.js e ícones:
-  // Em localhost (next dev, chunks sem hash), usa Network-First para refletir edições de imediato e manter fallback offline.
-  // Em produção (chunks com hash imutável), usa Cache-First para máxima rapidez em 3G/4G.
+  // Em dev/túnel, usa Network-First com fallback; em produção usa Cache-First para rapidez em 3G/4G.
   if (isStaticAsset(url.pathname)) {
     event.respondWith(
       caches.open(STATIC_CACHE).then((cache) => {
         if (IS_LOCAL_DEV_HOST) {
-          return fetch(request)
+          return fetchWithTimeout(request, PORTAL_NETWORK_TIMEOUT_MS)
             .then((response) => {
               if (response && response.ok && response.type === 'basic') {
                 cache.put(request, response.clone());
@@ -83,10 +110,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Navegação do Portal PWA (/portal): Network-First com fallback para app shell em cache
+  // 2. Navegação do Portal PWA (/portal): Network-First com timeout curto (3,5s) para evitar bloqueio em 3G lento ("lie-fi")
   if (request.mode === 'navigate' && url.pathname.startsWith('/portal')) {
     event.respondWith(
-      fetch(request)
+      fetchWithTimeout(request, PORTAL_NETWORK_TIMEOUT_MS)
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();

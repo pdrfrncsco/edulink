@@ -27,6 +27,7 @@ interface BillingAndBenefitsTabProps {
   userRole: AuthUser['role'];
   onFeedback: (fb: FeedbackState | null) => void;
   enableBenefitsClub?: boolean;
+  enableOnlinePayments?: boolean;
 }
 
 /** Commercial subscriptions, electronic AGT invoicing, and Benefits Club orchestrator. */
@@ -36,9 +37,11 @@ export default function BillingAndBenefitsTab({
   userRole,
   onFeedback,
   enableBenefitsClub = true,
+  enableOnlinePayments = true,
 }: BillingAndBenefitsTabProps) {
   const isPlatformAdmin = userRole === 'PLATFORM_ADMIN';
   const showBenefitsSection = isPlatformAdmin || enableBenefitsClub;
+  const allowOnlinePayments = isPlatformAdmin || enableOnlinePayments;
 
   const [activeSubTab, setActiveSubTab] = useState<SubTab>('billing');
   const [plans, setPlans] = useState<ExtendedPlan[]>([]);
@@ -58,14 +61,19 @@ export default function BillingAndBenefitsTab({
   const loadGlobalCatalogs = async () => {
     setFetchingCatalogs(true);
     try {
-      const [planRes, partRes, offerRes] = await Promise.all([
-        apiJson<ExtendedPlan[]>('/billing/plans/'),
-        apiJson<{ results?: BenefitPartner[] } | BenefitPartner[]>('/benefits/partners/'),
-        apiJson<{ results?: BenefitOffer[] } | BenefitOffer[]>('/benefits/offers/'),
-      ]);
+      const planRes = await apiJson<ExtendedPlan[]>('/billing/plans/');
       setPlans(Array.isArray(planRes) ? planRes : []);
-      setPartners(Array.isArray(partRes) ? partRes : partRes.results || []);
-      setOffers(Array.isArray(offerRes) ? offerRes : offerRes.results || []);
+      if (showBenefitsSection) {
+        const [partRes, offerRes] = await Promise.all([
+          apiJson<{ results?: BenefitPartner[] } | BenefitPartner[]>('/benefits/partners/'),
+          apiJson<{ results?: BenefitOffer[] } | BenefitOffer[]>('/benefits/offers/'),
+        ]);
+        setPartners(Array.isArray(partRes) ? partRes : partRes.results || []);
+        setOffers(Array.isArray(offerRes) ? offerRes : offerRes.results || []);
+      } else {
+        setPartners([]);
+        setOffers([]);
+      }
     } catch (err: any) {
       onFeedback({
         type: 'error',
@@ -175,6 +183,7 @@ export default function BillingAndBenefitsTab({
         <SubscriptionsPanel
           schoolId={schoolId}
           isPlatformAdmin={isPlatformAdmin}
+          enableOnlinePayments={allowOnlinePayments}
           plans={plans}
           subscriptions={subscriptions}
           payments={payments}

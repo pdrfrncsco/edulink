@@ -109,6 +109,12 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 PRIVATE_STORAGE_ROOT = Path(os.getenv('PRIVATE_STORAGE_ROOT', str(BASE_DIR / 'private_storage')))
+PRIVATE_STORAGE_BACKEND = os.getenv('PRIVATE_STORAGE_BACKEND', 'filesystem').strip().lower()
+PRIVATE_S3_BUCKET_NAME = os.getenv('PRIVATE_S3_BUCKET_NAME', '').strip()
+PRIVATE_S3_ENDPOINT_URL = os.getenv('PRIVATE_S3_ENDPOINT_URL', '').strip()
+PRIVATE_S3_REGION_NAME = os.getenv('PRIVATE_S3_REGION_NAME', 'auto').strip()
+PRIVATE_S3_ACCESS_KEY_ID = os.getenv('PRIVATE_S3_ACCESS_KEY_ID', '').strip()
+PRIVATE_S3_SECRET_ACCESS_KEY = os.getenv('PRIVATE_S3_SECRET_ACCESS_KEY', '').strip()
 
 STORAGES = {
     'default': {
@@ -188,6 +194,10 @@ CELERY_RESULT_BACKEND = os.getenv('CELERY_RESULT_BACKEND', 'redis://redis:6379/0
 
 # Cache partilhada (Redis em runtime multi-worker; LocMem em testes/collectstatic)
 REDIS_CACHE_URL = os.getenv('REDIS_CACHE_URL', CELERY_BROKER_URL)
+if 'test' in sys.argv:
+    CELERY_TASK_ALWAYS_EAGER = True
+    CELERY_TASK_EAGER_PROPAGATES = True
+
 if not any(cmd in sys.argv for cmd in ('collectstatic', 'test')) and REDIS_CACHE_URL.startswith(('redis://', 'rediss://')):
     CACHES = {
         'default': {
@@ -283,6 +293,32 @@ EDULINK_PLATFORM_DOMAINS = [
     ).split(',')
     if d.strip()
 ]
+
+_DEFAULT_CSRF_ORIGINS = [
+    *CORS_ALLOWED_ORIGINS,
+    *[f'https://{d}' for d in EDULINK_PLATFORM_DOMAINS],
+    'https://*.edulink.ao',
+    'https://*.edu.ao',
+]
+if DEBUG:
+    _DEFAULT_CSRF_ORIGINS.extend([
+        'http://localhost',
+        'http://localhost:3000',
+        'http://127.0.0.1',
+        'http://127.0.0.1:3000',
+        'http://*.localhost',
+        'http://*.localhost:3000',
+        'https://*.trycloudflare.com',
+        'https://*.ngrok-free.app',
+        'https://*.ngrok-free.dev',
+        'https://*.ngrok.io',
+        'https://*.loca.lt',
+    ])
+
+_env_csrf_origins = [
+    origin.strip() for origin in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if origin.strip()
+]
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(_env_csrf_origins or _DEFAULT_CSRF_ORIGINS))
 
 # Keycloak SSO (OIDC / SAML 2.0 para Canva para Educação)
 KEYCLOAK_INTERNAL_URL = os.getenv('KEYCLOAK_INTERNAL_URL', 'http://keycloak:8080')
