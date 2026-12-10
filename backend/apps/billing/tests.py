@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import UserProfile
 from apps.benefits.models import BenefitOffer, BenefitPartner, BenefitRedemption
 from apps.billing.models import AGTInvoice, KwanzaPayment, SchoolSubscription
-from apps.directory.models import AcademicUser
+from apps.directory.models import AcademicUser, Enrollment
 from apps.tenants.models import School
 
 
@@ -64,6 +64,13 @@ class BillingKwanzasAndAGTTests(TestCase):
             role=UserProfile.Role.STUDENT,
             school=self.school_a,
             academic_user=self.academic_student,
+        )
+        self.student_enrollment = Enrollment.objects.create(
+            user=self.academic_student,
+            school=self.school_a,
+            academic_year='2026/2027',
+            grade_class='11ª A',
+            status=Enrollment.Status.ACTIVE,
         )
 
     def test_subscription_kwanza_webhook_and_agt_chained_invoicing(self):
@@ -525,4 +532,113 @@ class BillingKwanzasAndAGTTests(TestCase):
             format='json',
         )
         self.assertEqual(stu_res.status_code, 403)
+
+    def test_b2b2c_privacy_isolation_saft_customer_separation_luanda_tz_and_webhook_guard(self):
+        from datetime import datetime, timezone as dt_tz
+        from unittest.mock import patch
+        import xml.etree.ElementTree as ET
+        from apps.billing.services.agt.common import SAFT_XML_NAMESPACE
+
+        partner = BenefitPartner.objects.create(
+            name='Unitel SAF-T Mix',
+            category=BenefitPartner.Category.TELECOM,
+            discount_label='Pacote Académico',
+        )
+        offer = BenefitOffer.objects.create(
+            partner=partner,
+            title='Plano Dados 15GB',
+            price_aoa=Decimal('3500.00'),
+        )
+
+        student_client = APIClient()
+        student_client.force_authenticate(user=self.student_user)
+        stu_pay = student_client.post(
+            '/api/v1/billing/payments/',
+            {'benefit_offer': str(offer.id), 'payment_method': 'KWIK', 'customer_phone': '+244923998877'},
+            format='json',
+        )
+        self.assertEqual(stu_pay.status_code, 201)
+        stu_pay_id = stu_pay.json()['id']
+        stu_pay_ref = stu_pay.json()['reference']
+
+        sec_client = APIClient()
+        sec_client.force_authenticate(user=self.sec_a)
+        sub_id = sec_client.post(
+            '/api/v1/billing/subscriptions/',
+            {'school': str(self.school_a.id), 'plan_code': 'ESSENCIAL'},
+            format='json',
+        ).json()['id']
+        b2b_pay = sec_client.post(
+            '/api/v1/billing/payments/',
+            {'subscription': sub_id, 'payment_method': 'MULTICAIXA_EXPRESS', 'customer_phone': '+244923000222'},
+            format='json',
+        )
+        self.assertEqual(b2b_pay.status_code, 201)
+        b2b_pay_id = b2b_pay.json()['id']
+
+        # Secretaria NÃO vê pagamentos pessoais B2B2C do estudante
+        sec_payments = sec_client.get('/api/v1/billing/payments/').json()
+        sec_payment_ids = [p['id'] for p in (sec_payments.get('results') or sec_payments)]
+        self.assertIn(b2b_pay_id, sec_payment_ids)
+        self.assertNotIn(stu_pay_id, sec_payment_ids)
+
+        # Confirmar fatura do estudante primeiro (às 23:30 UTC = 00:30 Africa/Luanda do dia seguinte)
+        admin_client = APIClient()
+        admin_client.force_authenticate(user=self.platform_admin)
+        utc_2330 = datetime(2026, 6, 15, 23, 30, 0, tzinfo=dt_tz.utc)
+        with patch('apps.billing.services.agt.invoicing.timezone.now', return_value=utc_2330):
+            stu_conf = admin_client.post(f'/api/v1/billing/payments/{stu_pay_id}/sandbox-confirm/')
+            self.assertEqual(stu_conf.status_code, 200)
+            stu_inv = AGTInvoice.objects.get(payment_id=stu_pay_id)
+            self.assertIn('*F:20260616*', stu_inv.qr_payload)
+            self.assertEqual(stu_inv.saft_payload['InvoiceDate'], '2026-06-16')
+
+        # Depois confirmar fatura B2B da escola
+        b2b_conf = admin_client.post(f'/api/v1/billing/payments/{b2b_pay_id}/sandbox-confirm/')
+        self.assertEqual(b2b_conf.status_code, 200)
+        b2b_inv_id = b2b_conf.json()['invoice']['id']
+
+        # Estudante vê apenas a sua fatura AGT (e não a da escola); secretaria vê apenas a da escola
+        stu_invs = student_client.get('/api/v1/billing/invoices/').json()
+        stu_inv_ids = [i['id'] for i in (stu_invs.get('results') or stu_invs)]
+        self.assertEqual(stu_inv_ids, [str(stu_inv.id)])
+        self.assertEqual(student_client.get(f'/api/v1/billing/invoices/{stu_inv.id}/html/').status_code, 200)
+        self.assertEqual(student_client.get(f'/api/v1/billing/invoices/{b2b_inv_id}/').status_code, 404)
+
+        sec_invs = sec_client.get('/api/v1/billing/invoices/').json()
+        sec_inv_ids = [i['id'] for i in (sec_invs.get('results') or sec_invs)]
+        self.assertEqual(sec_inv_ids, [b2b_inv_id])
+
+        # SAF-T XML mantém <Customer> corporativo da escola separado do <Customer> individual do aluno
+        xml_res = admin_client.get(
+            f'/api/v1/billing/invoices/saft-export/?export_format=xml&school={self.school_a.id}'
+        )
+        self.assertEqual(xml_res.status_code, 200)
+        ns = {'saft': SAFT_XML_NAMESPACE}
+        root = ET.fromstring(xml_res.content.decode('utf-8'))
+        customers = {
+            el.find('saft:CustomerID', ns).text: (
+                el.find('saft:CustomerTaxID', ns).text,
+                el.find('saft:CompanyName', ns).text,
+            )
+            for el in root.findall('.//saft:MasterFiles/saft:Customer', ns)
+        }
+        self.assertIn(str(self.school_a.id), customers)
+        self.assertEqual(customers[str(self.school_a.id)], (self.school_a.nif, self.school_a.name))
+        self.assertIn(f'USR-{self.academic_student.id}', customers)
+        self.assertEqual(customers[f'USR-{self.academic_student.id}'][0], '999999999')
+
+        # Webhook tardio FAILED não reverte pagamento já CONFIRMED
+        anon = APIClient()
+        late_payload = json.dumps({'reference': stu_pay_ref, 'status': 'FAILED'}).encode('utf-8')
+        late_res = anon.post(
+            '/api/v1/billing/webhooks/kwanza/',
+            data=late_payload,
+            content_type='application/json',
+            HTTP_X_KWANZA_SIGNATURE=sign_kwanza_webhook(late_payload),
+        )
+        self.assertEqual(late_res.status_code, 200)
+        self.assertEqual(late_res.json()['status'], 'already_confirmed')
+        self.assertEqual(KwanzaPayment.objects.get(id=stu_pay_id).status, KwanzaPayment.Status.CONFIRMED)
+
 

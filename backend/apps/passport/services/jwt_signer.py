@@ -1,4 +1,5 @@
 import time
+import uuid
 
 import jwt
 from django.conf import settings
@@ -37,7 +38,7 @@ def generate_passport_token(
     """
     now = int(time.time())
     if not enrollment:
-        enrollment = user.enrollments.order_by('-created_at').first()
+        enrollment = user.enrollments.order_by('-academic_year', '-created_at').first()
 
     school = user.school
     school_host = _get_school_host(school)
@@ -56,7 +57,11 @@ def generate_passport_token(
         'institution_type': school.institution_type,
         'academic_year': enrollment.academic_year if enrollment else 'N/A',
         'grade_class': enrollment.grade_class if enrollment else 'N/A',
-        'status': enrollment.status if enrollment else ('ACTIVE' if user.is_active else 'SUSPENDED'),
+        'status': (
+            enrollment.status
+            if enrollment
+            else ('ACTIVE' if (user.is_active and user.role != AcademicUser.Role.STUDENT) else 'INACTIVE')
+        ),
         'iat': now,
         'exp': now + validity_seconds,
     }
@@ -67,7 +72,7 @@ def generate_passport_token(
 
 def verify_passport_token(token_str: str) -> dict:
     """
-    Descodifica o token JWT, valida assinatura/emissor e cruza em tempo real
+    Descodifica o token JWT, valida assinatura/emissor/typ e cruza em tempo real
     com a base de dados para garantir que a escola, o utilizador e a matrícula estão ativos.
     """
     try:
@@ -76,7 +81,7 @@ def verify_passport_token(token_str: str) -> dict:
             get_jwt_secret(),
             algorithms=['HS256'],
             issuer=PASSPORT_ISSUER,
-            options={'require': ['exp', 'sub', 'iss']},
+            options={'require': ['exp', 'sub', 'iss', 'typ']},
         )
     except jwt.ExpiredSignatureError:
         return {
@@ -89,16 +94,20 @@ def verify_passport_token(token_str: str) -> dict:
             'error': 'Assinatura digital do cartão inválida ou adulterada.',
         }
 
-    # Proteção contra confusão de tokens (ex.: usar um JWT de login como QR Code)
-    token_type = payload.get('typ')
-    if token_type and token_type != PASSPORT_TOKEN_TYPE:
+    # Proteção estrita contra confusão de tokens (ex.: usar um JWT de login como QR Code)
+    if payload.get('typ') != PASSPORT_TOKEN_TYPE:
         return {
             'is_valid': False,
             'error': 'Tipo de token inválido para verificação do Passaporte Académico.',
         }
 
-    user_id = payload.get('sub')
-    user = AcademicUser.objects.filter(id=user_id).select_related('school').first()
+    raw_sub = payload.get('sub')
+    try:
+        parsed_user_id = uuid.UUID(str(raw_sub))
+    except (TypeError, ValueError):
+        return {'is_valid': False, 'error': 'Identificador de titular académico inválido no token.'}
+
+    user = AcademicUser.objects.filter(id=parsed_user_id).select_related('school').first()
 
     if not user:
         return {'is_valid': False, 'error': 'Registo académico não encontrado.'}
@@ -112,7 +121,13 @@ def verify_passport_token(token_str: str) -> dict:
     if not user.is_active:
         return {'is_valid': False, 'error': 'Utilizador inativo no directório institucional.'}
 
-    latest_enrollment = user.enrollments.order_by('-created_at').first()
+    latest_enrollment = user.enrollments.order_by('-academic_year', '-created_at').first()
+    if user.role == AcademicUser.Role.STUDENT and latest_enrollment is None:
+        return {
+            'is_valid': False,
+            'error': 'Estudante sem matrícula activa registada no ano lectivo corrente.',
+        }
+
     if latest_enrollment:
         if latest_enrollment.status == Enrollment.Status.SUSPENDED:
             return {

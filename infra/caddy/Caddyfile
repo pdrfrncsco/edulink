@@ -1,6 +1,17 @@
 {
     email {$ACME_EMAIL:infra@edulink.ao}
-    servers {
+    servers :443 {
+        listener_wrappers {
+            proxy_protocol {
+                timeout 5s
+                allow 127.0.0.1/32 ::1/128 172.16.0.0/12 192.168.0.0/16 10.0.0.0/8
+                fallback_policy ignore
+            }
+            tls
+        }
+        trusted_proxies static 127.0.0.1 ::1 private_ranges
+    }
+    servers :80 {
         trusted_proxies static 127.0.0.1 ::1 private_ranges
     }
     on_demand_tls {
@@ -10,7 +21,7 @@
 
 # =============================================================
 # Produção HTTPS com On-Demand TLS (Domínios .edu.ao e EduLink)
-# Recebe tráfego do Nginx nativo em 127.0.0.1:8085 (HTTP) e 127.0.0.1:8445 (TLS SNI)
+# Recebe tráfego do Nginx nativo em 127.0.0.1:8085 (HTTP) e 127.0.0.1:8445 (TLS SNI + PROXY protocol)
 # Desenvolvimento local HTTP usa infra/caddy/Caddyfile.local
 # =============================================================
 
@@ -19,12 +30,26 @@ sso.edulink.ao, auth.edulink.ao {
 }
 
 api.edulink.ao {
-    reverse_proxy backend:8000
+    handle_path /media/* {
+        root * /srv/media
+        header X-Content-Type-Options "nosniff"
+        file_server
+    }
+
+    handle {
+        reverse_proxy backend:8000
+    }
 }
 
 https:// {
     tls {
         on_demand
+    }
+
+    handle_path /media/* {
+        root * /srv/media
+        header X-Content-Type-Options "nosniff"
+        file_server
     }
 
     @backend_paths path /api/* /static/* /health/*

@@ -30,7 +30,13 @@ class APDDossierSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ['submission_type', 'submitted_at', 'generated_payload']
+        read_only_fields = [
+            'status',
+            'apd_reference_number',
+            'submission_type',
+            'submitted_at',
+            'generated_payload',
+        ]
 
 
 class ParentalConsentSerializer(serializers.ModelSerializer):

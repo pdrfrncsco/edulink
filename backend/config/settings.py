@@ -11,12 +11,16 @@ _DEV_SECRET_KEY = 'edulink-dev-insecure-secret-key-angola-2026'
 _DEV_FERNET_KEY = 'dGhpcy1pcy1hLTMyLWJ5dGUtc2VjcmV0LWtleS1mb3ItZGV2IQ=='
 _DEV_JWT_SECRET = 'edulink-passport-jwt-secret-signature-2026'
 _DEV_KWANZA_SECRET = 'edulink-kwanza-dev-secret'
+_DEV_KEYCLOAK_ADMIN_PASSWORD = 'edulink_kc_admin_2026'
+_DEV_DB_URL = 'postgres://edulink_admin:dev_password_123@127.0.0.1:5432/edulink'
 
 SECRET_KEY = os.getenv('SECRET_KEY', _DEV_SECRET_KEY)
 
-DEBUG = os.getenv('DEBUG', 'True') == 'True'
+_IS_LOCAL_SETTINGS = os.getenv('DJANGO_SETTINGS_MODULE', '').endswith('settings_local')
+DEBUG = os.getenv('DEBUG', 'True' if _IS_LOCAL_SETTINGS else 'False').lower() in ('true', '1', 'yes')
 
-ALLOWED_HOSTS = [host.strip() for host in os.getenv('ALLOWED_HOSTS', '*').split(',') if host.strip()]
+_DEFAULT_ALLOWED_HOSTS = '*' if DEBUG else 'localhost,127.0.0.1,backend,edulink.ao,.edulink.ao,.edu.ao'
+ALLOWED_HOSTS = [host.strip() for host in os.getenv('ALLOWED_HOSTS', _DEFAULT_ALLOWED_HOSTS).split(',') if host.strip()]
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -80,12 +84,10 @@ ASGI_APPLICATION = 'config.asgi.application'
 
 # Database
 # Default to PostgreSQL, with fallback for standalone tests
+_DATABASE_URL_RAW = os.getenv('DATABASE_URL', _DEV_DB_URL)
 DATABASES = {
     'default': dj_database_url.config(
-        default=os.getenv(
-            'DATABASE_URL',
-            'postgres://edulink_admin:dev_password_123@127.0.0.1:5432/edulink'
-        ),
+        default=_DATABASE_URL_RAW,
         conn_max_age=600,
         conn_health_checks=True,
     )
@@ -182,6 +184,14 @@ CORS_ALLOW_ALL_ORIGINS = DEBUG
 CORS_ALLOWED_ORIGINS = [
     origin.strip() for origin in os.getenv('CORS_ALLOWED_ORIGINS', '').split(',') if origin.strip()
 ]
+CORS_ALLOWED_ORIGIN_REGEXES = (
+    []
+    if DEBUG
+    else [
+        r'^https://([a-z0-9-]+\.)?edulink\.ao$',
+        r'^https://([a-z0-9-]+\.)+edu\.ao$',
+    ]
+)
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = (
     *default_headers,
@@ -258,6 +268,14 @@ EDULINK_AGT_SERIES = os.getenv('EDULINK_AGT_SERIES', '')
 EDULINK_ISSUER_CITY = os.getenv('EDULINK_ISSUER_CITY', 'Luanda')
 EDULINK_ISSUER_ADDRESS = os.getenv('EDULINK_ISSUER_ADDRESS', 'Talatona, Luanda')
 
+# Keycloak SSO (OIDC / SAML 2.0 para Canva para Educação)
+KEYCLOAK_INTERNAL_URL = os.getenv('KEYCLOAK_INTERNAL_URL', 'http://keycloak:8080')
+KEYCLOAK_PUBLIC_URL = os.getenv('KEYCLOAK_PUBLIC_URL', 'http://localhost:8080')
+KEYCLOAK_REALM = os.getenv('KEYCLOAK_REALM', 'edulink')
+KEYCLOAK_ADMIN_USER = os.getenv('KEYCLOAK_ADMIN_USER', 'admin')
+# Vazio fora do Docker ativa modo Sandbox local sem timeouts de rede; obrigatório em produção.
+KEYCLOAK_ADMIN_PASSWORD = os.getenv('KEYCLOAK_ADMIN_PASSWORD', '')
+
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SESSION_COOKIE_SECURE = os.getenv('SESSION_COOKIE_SECURE', 'True').lower() in ('true', '1', 'yes')
@@ -268,12 +286,18 @@ if not DEBUG:
         _insecure_vars = []
         if not SECRET_KEY or SECRET_KEY in (_DEV_SECRET_KEY, 'edulink-insecure-dev-key-change-in-production-2026-ao'):
             _insecure_vars.append('SECRET_KEY')
+        if not ALLOWED_HOSTS or '*' in ALLOWED_HOSTS:
+            _insecure_vars.append('ALLOWED_HOSTS')
+        if 'dev_password_123' in _DATABASE_URL_RAW:
+            _insecure_vars.append('DATABASE_URL')
         if not EDULINK_FERNET_KEY or EDULINK_FERNET_KEY == _DEV_FERNET_KEY:
             _insecure_vars.append('EDULINK_FERNET_KEY')
         if not EDULINK_JWT_SECRET or EDULINK_JWT_SECRET == _DEV_JWT_SECRET:
             _insecure_vars.append('EDULINK_JWT_SECRET')
         if not KWANZA_GATEWAY_WEBHOOK_SECRET or KWANZA_GATEWAY_WEBHOOK_SECRET == _DEV_KWANZA_SECRET:
             _insecure_vars.append('KWANZA_GATEWAY_WEBHOOK_SECRET')
+        if KEYCLOAK_ADMIN_PASSWORD == _DEV_KEYCLOAK_ADMIN_PASSWORD:
+            _insecure_vars.append('KEYCLOAK_ADMIN_PASSWORD')
         if _insecure_vars:
             raise ImproperlyConfigured(
                 f"Variáveis de segurança obrigatórias em produção (DEBUG=False) com valores padrão ou vazios: {', '.join(_insecure_vars)}"
@@ -319,13 +343,6 @@ _env_csrf_origins = [
     origin.strip() for origin in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if origin.strip()
 ]
 CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(_env_csrf_origins or _DEFAULT_CSRF_ORIGINS))
-
-# Keycloak SSO (OIDC / SAML 2.0 para Canva para Educação)
-KEYCLOAK_INTERNAL_URL = os.getenv('KEYCLOAK_INTERNAL_URL', 'http://keycloak:8080')
-KEYCLOAK_PUBLIC_URL = os.getenv('KEYCLOAK_PUBLIC_URL', 'http://localhost:8080')
-KEYCLOAK_REALM = os.getenv('KEYCLOAK_REALM', 'edulink')
-KEYCLOAK_ADMIN_USER = os.getenv('KEYCLOAK_ADMIN_USER', 'admin')
-KEYCLOAK_ADMIN_PASSWORD = os.getenv('KEYCLOAK_ADMIN_PASSWORD', 'edulink_kc_admin_2026')
 
 # Transactional Email (SMTP em Produção / Console em Dev sem EMAIL_HOST)
 EMAIL_HOST = os.getenv('EMAIL_HOST', '')

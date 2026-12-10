@@ -24,6 +24,17 @@ services:
       - private_storage_data:/app/private_storage
     environment:
       - DEBUG=False
+      - SECRET_KEY=${SECRET_KEY:-}
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-localhost,127.0.0.1,backend,edulink.ao,.edulink.ao,.edu.ao}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-https://edulink.ao,https://www.edulink.ao,https://admin.edulink.ao,https://ops.edulink.ao,https://portal.edulink.ao}
+      - CSRF_TRUSTED_ORIGINS=${CSRF_TRUSTED_ORIGINS:-}
+      - EDULINK_FERNET_KEY=${EDULINK_FERNET_KEY:-}
+      - EDULINK_JWT_SECRET=${EDULINK_JWT_SECRET:-}
+      - KWANZA_GATEWAY_WEBHOOK_SECRET=${KWANZA_GATEWAY_WEBHOOK_SECRET:-}
+      - KWANZA_SANDBOX_ENABLED=${KWANZA_SANDBOX_ENABLED:-False}
+      - EDULINK_PUBLIC_BASE_URL=${EDULINK_PUBLIC_BASE_URL:-https://edulink.ao}
+      - KEYCLOAK_PUBLIC_URL=${KEYCLOAK_PUBLIC_URL:-https://sso.edulink.ao}
+      - KEYCLOAK_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-}
       - PRIVATE_STORAGE_ROOT=/app/private_storage
       - PRIVATE_STORAGE_BACKEND=${PRIVATE_STORAGE_BACKEND:-filesystem}
       - PRIVATE_S3_BUCKET_NAME=${PRIVATE_S3_BUCKET_NAME:-}
@@ -40,6 +51,21 @@ services:
       - private_storage_data:/app/private_storage
     environment:
       - DEBUG=False
+      - SECRET_KEY=${SECRET_KEY:-}
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-localhost,127.0.0.1,backend,edulink.ao,.edulink.ao,.edu.ao}
+      - EDULINK_FERNET_KEY=${EDULINK_FERNET_KEY:-}
+      - EDULINK_JWT_SECRET=${EDULINK_JWT_SECRET:-}
+      - KWANZA_GATEWAY_WEBHOOK_SECRET=${KWANZA_GATEWAY_WEBHOOK_SECRET:-}
+      - KWANZA_SANDBOX_ENABLED=${KWANZA_SANDBOX_ENABLED:-False}
+      - EDULINK_PUBLIC_BASE_URL=${EDULINK_PUBLIC_BASE_URL:-https://edulink.ao}
+      - KEYCLOAK_PUBLIC_URL=${KEYCLOAK_PUBLIC_URL:-https://sso.edulink.ao}
+      - KEYCLOAK_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-}
+      - EMAIL_HOST=${EMAIL_HOST:-}
+      - EMAIL_PORT=${EMAIL_PORT:-587}
+      - EMAIL_HOST_USER=${EMAIL_HOST_USER:-}
+      - EMAIL_HOST_PASSWORD=${EMAIL_HOST_PASSWORD:-}
+      - EMAIL_USE_TLS=${EMAIL_USE_TLS:-True}
+      - DEFAULT_FROM_EMAIL=${DEFAULT_FROM_EMAIL:-EduLink Angola <no-reply@edulink.ao>}
       - PRIVATE_STORAGE_ROOT=/app/private_storage
       - PRIVATE_STORAGE_BACKEND=${PRIVATE_STORAGE_BACKEND:-filesystem}
       - PRIVATE_S3_BUCKET_NAME=${PRIVATE_S3_BUCKET_NAME:-}
@@ -47,10 +73,6 @@ services:
       - PRIVATE_S3_REGION_NAME=${PRIVATE_S3_REGION_NAME:-auto}
       - PRIVATE_S3_ACCESS_KEY_ID=${PRIVATE_S3_ACCESS_KEY_ID:-}
       - PRIVATE_S3_SECRET_ACCESS_KEY=${PRIVATE_S3_SECRET_ACCESS_KEY:-}
-      - EDULINK_JWT_SECRET=${EDULINK_JWT_SECRET:-edulink-passport-jwt-secret-signature-2026}
-      - KWANZA_GATEWAY_WEBHOOK_SECRET=${KWANZA_GATEWAY_WEBHOOK_SECRET:-edulink-kwanza-dev-secret}
-      - KWANZA_SANDBOX_ENABLED=${KWANZA_SANDBOX_ENABLED:-False}
-      - EDULINK_PUBLIC_BASE_URL=${EDULINK_PUBLIC_BASE_URL:-https://edulink.ao}
     logging: *default-logging
 
   celery_beat:
@@ -60,6 +82,15 @@ services:
       - private_storage_data:/app/private_storage
     environment:
       - DEBUG=False
+      - SECRET_KEY=${SECRET_KEY:-}
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-localhost,127.0.0.1,backend,edulink.ao,.edulink.ao,.edu.ao}
+      - EDULINK_FERNET_KEY=${EDULINK_FERNET_KEY:-}
+      - EDULINK_JWT_SECRET=${EDULINK_JWT_SECRET:-}
+      - KWANZA_GATEWAY_WEBHOOK_SECRET=${KWANZA_GATEWAY_WEBHOOK_SECRET:-}
+      - KWANZA_SANDBOX_ENABLED=${KWANZA_SANDBOX_ENABLED:-False}
+      - EDULINK_PUBLIC_BASE_URL=${EDULINK_PUBLIC_BASE_URL:-https://edulink.ao}
+      - KEYCLOAK_PUBLIC_URL=${KEYCLOAK_PUBLIC_URL:-https://sso.edulink.ao}
+      - KEYCLOAK_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-}
       - PRIVATE_STORAGE_ROOT=/app/private_storage
       - PRIVATE_STORAGE_BACKEND=${PRIVATE_STORAGE_BACKEND:-filesystem}
       - PRIVATE_S3_BUCKET_NAME=${PRIVATE_S3_BUCKET_NAME:-}
@@ -67,9 +98,6 @@ services:
       - PRIVATE_S3_REGION_NAME=${PRIVATE_S3_REGION_NAME:-auto}
       - PRIVATE_S3_ACCESS_KEY_ID=${PRIVATE_S3_ACCESS_KEY_ID:-}
       - PRIVATE_S3_SECRET_ACCESS_KEY=${PRIVATE_S3_SECRET_ACCESS_KEY:-}
-      - EDULINK_JWT_SECRET=${EDULINK_JWT_SECRET:-edulink-passport-jwt-secret-signature-2026}
-      - KWANZA_GATEWAY_WEBHOOK_SECRET=${KWANZA_GATEWAY_WEBHOOK_SECRET:-edulink-kwanza-dev-secret}
-      - EDULINK_PUBLIC_BASE_URL=${EDULINK_PUBLIC_BASE_URL:-https://edulink.ao}
     healthcheck:
       disable: true
     logging: *default-logging
@@ -83,10 +111,12 @@ services:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.edulink.ao/api/v1}
         NEXT_PUBLIC_ROOT_DOMAIN: ${NEXT_PUBLIC_ROOT_DOMAIN:-edulink.ao}
         NEXT_PUBLIC_KEYCLOAK_ACCOUNT_URL: ${NEXT_PUBLIC_KEYCLOAK_ACCOUNT_URL:-https://sso.edulink.ao/realms/edulink/account}
+        BACKEND_INTERNAL_URL: ${BACKEND_INTERNAL_URL:-http://backend:8000}
     command: ["npm", "run", "start"]
     volumes: !reset []
     environment:
       - NODE_ENV=production
+      - BACKEND_INTERNAL_URL=${BACKEND_INTERNAL_URL:-http://backend:8000}
       - INTERNAL_API_URL=http://backend:8000/api/v1
       - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://api.edulink.ao/api/v1}
       - NEXT_PUBLIC_ROOT_DOMAIN=${NEXT_PUBLIC_ROOT_DOMAIN:-edulink.ao}
@@ -103,6 +133,16 @@ services:
           memory: 900M
     environment:
       - JAVA_OPTS_APPEND=-Xms256m -Xmx512m
+      - KC_HOSTNAME=${KEYCLOAK_PUBLIC_URL:-https://sso.edulink.ao}
+      - KC_HOSTNAME_STRICT=true
+      - KC_HEALTH_ENABLED=true
+      - KEYCLOAK_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-}
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '200' <&3"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
     logging: *default-logging
 
   caddy:
@@ -113,6 +153,7 @@ services:
       - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+      - media_data:/srv/media:ro
     logging: *default-logging
 
   minio:

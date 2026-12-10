@@ -147,6 +147,13 @@ class ERPSyncEvent(UUIDModel, TimeStampedModel):
             models.Index(fields=['school', 'provider', 'created_at']),
             models.Index(fields=['connection', 'event_id']),
         ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['connection', 'event_id'],
+                condition=~models.Q(event_id=''),
+                name='uniq_erp_conn_nonempty_event_id',
+            ),
+        ]
 
     def __str__(self):
         return f"[{self.provider}] {self.event_type} ({self.processing_status})"

@@ -189,6 +189,22 @@ class KwanzaPayment(UUIDModel, TimeStampedModel):
         return f"{self.reference} - {self.amount_aoa} AOA ({self.status})"
 
 
+class AGTSeriesSequence(TimeStampedModel):
+    """Controlo atómico de numeração sequencial e hash anterior por série fiscal AGT."""
+
+    series = models.CharField(max_length=20, unique=True, verbose_name='Série Fiscal')
+    last_sequence = models.PositiveIntegerField(default=0, verbose_name='Último Número Sequencial')
+    last_hash = models.CharField(max_length=128, blank=True, verbose_name='Último Hash da Série')
+
+    class Meta:
+        verbose_name = 'Sequência de Série AGT'
+        verbose_name_plural = 'Sequências de Séries AGT'
+        ordering = ['-series']
+
+    def __str__(self):
+        return f"{self.series} (seq={self.last_sequence})"
+
+
 class AGTInvoice(UUIDModel, TimeStampedModel):
     """Fatura eletrónica compatível com requisitos AGT Angola (hash encadeado, IVA 14%, SAF-T)."""
 
@@ -237,6 +253,12 @@ class AGTInvoice(UUIDModel, TimeStampedModel):
         verbose_name = 'Fatura Eletrónica AGT'
         verbose_name_plural = 'Faturas Eletrónicas AGT'
         ordering = ['-sequence_number']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['series', 'sequence_number'],
+                name='uniq_agt_invoice_series_sequence',
+            ),
+        ]
 
     def __str__(self):
         return f"{self.invoice_number} ({self.total_aoa} AOA)"

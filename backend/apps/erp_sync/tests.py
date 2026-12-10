@@ -193,7 +193,10 @@ class ERPSyncTests(TestCase):
                 }
             ]
         }
-        with patch('apps.erp_sync.services.polling.requests.get') as mock_get:
+        public_addr_info = [(2, 1, 6, '', ('197.149.150.10', 443))]
+        with patch('apps.erp_sync.services.polling.socket.getaddrinfo', return_value=public_addr_info), patch(
+            'apps.erp_sync.services.polling.requests.get'
+        ) as mock_get:
             mock_get.return_value = SimpleNamespace(status_code=200, json=lambda: sample_events)
             poll_res = client.post(f"/api/v1/erp-sync/connections/{self.conn_klasse.id}/poll-now/")
             self.assertEqual(poll_res.status_code, 200)
@@ -205,6 +208,17 @@ class ERPSyncTests(TestCase):
             dup_res = client.post(f"/api/v1/erp-sync/connections/{self.conn_klasse.id}/poll-now/")
             self.assertEqual(dup_res.status_code, 200)
             self.assertEqual(dup_res.json()['ignored_duplicates'], 1)
+
+        # Proteção Anti-SSRF bloqueia hosts internos e IPs privados/metadados cloud
+        for forbidden_url in (
+            'http://keycloak:8080/realms/master',
+            'http://127.0.0.1:8000/health/',
+            'https://169.254.169.254/latest/meta-data/',
+        ):
+            self.conn_klasse.api_base_url = forbidden_url
+            self.conn_klasse.save(update_fields=['api_base_url'])
+            ssrf_res = client.post(f"/api/v1/erp-sync/connections/{self.conn_klasse.id}/poll-now/")
+            self.assertEqual(ssrf_res.status_code, 400)
 
         # Beat task respeita feature flag enable_erp_sync
         self.school_a.enable_erp_sync = False

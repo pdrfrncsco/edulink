@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Card, StatusBadge, TabPanel, Tabs, type TabOption } from '@/components/ui';
-import { openProtectedHtml } from '@/lib/auth';
+import { getStoredUser, openProtectedHtml } from '@/lib/auth';
 import APDDossierForm from './compliance/APDDossierForm';
 import APDProtocolCard from './compliance/APDProtocolCard';
 import ParentalConsentsPanel from './ParentalConsentsPanel';
@@ -165,12 +165,16 @@ export default function ComplianceAPDTab({
     setLoading(true);
     onFeedback(null);
     try {
+      const isPlatformAdmin = getStoredUser()?.role === 'PLATFORM_ADMIN';
       const res = await apiJson<{ message: string }>(
         `/compliance/dossiers/${dossier.id}/mark-submitted/`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ apd_reference_number: apdRefNumber.trim(), approved: true }),
+          body: JSON.stringify({
+            apd_reference_number: apdRefNumber.trim(),
+            approved: isPlatformAdmin,
+          }),
         }
       );
       onFeedback({ type: 'success', message: res.message });

@@ -25,7 +25,7 @@ def _ensure_erp_feature_enabled(request) -> None:
     if is_platform_admin(request.user):
         return
     profile = get_user_profile(request.user)
-    if profile and profile.school and not profile.school.enable_erp_sync:
+    if not profile or not profile.school or not profile.school.enable_erp_sync:
         raise PermissionDenied('A sincronização ERP (Fase 2) encontra-se desativada para esta instituição.')
 
 
@@ -43,10 +43,17 @@ class ERPConnectionViewSet(TenantScopedMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], url_path='reveal-secret')
     def reveal_secret(self, request, pk=None):
         conn = self.get_object()
+        try:
+            secret = conn.get_webhook_secret()
+        except ValueError as exc:
+            return Response(
+                {'detail': f'Não foi possível desencriptar o segredo HMAC (rode o segredo): {exc}'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         return Response({
             'id': str(conn.id),
             'provider': conn.provider,
-            'webhook_secret': conn.get_webhook_secret(),
+            'webhook_secret': secret,
             'signature_header': 'X-EduLink-Signature',
         })
 
@@ -136,7 +143,14 @@ class ERPWebhookInboundAPIView(APIView):
             request.META.get('HTTP_X_EDULINK_SIGNATURE')
             or request.META.get('HTTP_X_SIGNATURE', '')
         )
-        if not verify_erp_signature(conn.get_webhook_secret(), raw_body, signature):
+        try:
+            webhook_secret = conn.get_webhook_secret()
+        except ValueError:
+            return Response(
+                {'detail': 'Segredo HMAC do conector indisponível ou inválido.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not verify_erp_signature(webhook_secret, raw_body, signature):
             return Response({'detail': 'Assinatura HMAC inválida ou em falta.'}, status=status.HTTP_401_UNAUTHORIZED)
 
         try:
@@ -145,27 +159,49 @@ class ERPWebhookInboundAPIView(APIView):
         except Exception as exc:
             return Response({'detail': f'Payload inválido: {exc}'}, status=status.HTTP_400_BAD_REQUEST)
 
-        if canonical.event_id:
-            existing = ERPSyncEvent.objects.filter(
-                connection=conn,
-                event_id=canonical.event_id,
-                processing_status=ERPSyncEvent.ProcessingStatus.PROCESSED,
-            ).first()
-            if existing:
-                return Response({
-                    'status': 'duplicate_ignored',
-                    'event_id': canonical.event_id,
-                    'sync_event_id': str(existing.id),
-                }, status=status.HTTP_200_OK)
+        from django.db import IntegrityError, transaction
 
-        event = ERPSyncEvent.objects.create(
-            connection=conn,
-            school=conn.school,
-            provider=conn.provider,
-            event_id=canonical.event_id,
-            event_type=canonical.event_type,
-            payload=payload,
-        )
+        if canonical.event_id:
+            with transaction.atomic():
+                existing = (
+                    ERPSyncEvent.objects.select_for_update()
+                    .filter(connection=conn, event_id=canonical.event_id)
+                    .exclude(processing_status=ERPSyncEvent.ProcessingStatus.FAILED)
+                    .first()
+                )
+                if existing:
+                    return Response({
+                        'status': 'duplicate_ignored',
+                        'event_id': canonical.event_id,
+                        'sync_event_id': str(existing.id),
+                    }, status=status.HTTP_200_OK)
+                try:
+                    event = ERPSyncEvent.objects.create(
+                        connection=conn,
+                        school=conn.school,
+                        provider=conn.provider,
+                        event_id=canonical.event_id,
+                        event_type=canonical.event_type,
+                        payload=payload,
+                    )
+                except IntegrityError:
+                    existing = ERPSyncEvent.objects.filter(
+                        connection=conn, event_id=canonical.event_id
+                    ).first()
+                    return Response({
+                        'status': 'duplicate_ignored',
+                        'event_id': canonical.event_id,
+                        'sync_event_id': str(existing.id) if existing else '',
+                    }, status=status.HTTP_200_OK)
+        else:
+            event = ERPSyncEvent.objects.create(
+                connection=conn,
+                school=conn.school,
+                provider=conn.provider,
+                event_id='',
+                event_type=canonical.event_type,
+                payload=payload,
+            )
 
         run_sync = str(request.query_params.get('sync', 'false')).lower() == 'true'
         if run_sync:

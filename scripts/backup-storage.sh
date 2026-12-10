@@ -1,17 +1,36 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
-# Backup diário encriptado dos volumes de ficheiros privados (Alvarás, NIF, BI, talões IBAN)
-# e logótipos públicos da EduLink Angola.
+# Backup diário encriptado em streaming dos volumes de ficheiros privados
+# (Alvarás, NIF, BI, talões IBAN) e logótipos públicos da EduLink Angola.
 # Uso típico em cron (host):
 #   30 2 * * * /srv/edulink/scripts/backup-storage.sh >> /var/log/edulink-backup.log 2>&1
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+load_dotenv() {
+  local env_file="$1"
+  local line key val
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    [[ -z "${line//[[:space:]]/}" || "$line" =~ ^[[:space:]]*# ]] && continue
+    line="${line#export }"
+    if [[ "$line" =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+      key="${BASH_REMATCH[1]}"
+      val="${BASH_REMATCH[2]}"
+      if [[ "$val" =~ ^\"(.*)\"$ ]]; then
+        val="${BASH_REMATCH[1]}"
+      elif [[ "$val" =~ ^\'(.*)\'$ ]]; then
+        val="${BASH_REMATCH[1]}"
+      fi
+      export "$key=$val"
+    fi
+  done < "$env_file"
+}
+
 if [[ -f "$ROOT_DIR/.env" ]]; then
-  set -a
-  # shellcheck disable=SC1091
-  source "$ROOT_DIR/.env"
-  set +a
+  load_dotenv "$ROOT_DIR/.env"
 fi
 
 BACKUP_DIR="${BACKUP_DIR:-$ROOT_DIR/backups/storage}"
@@ -24,6 +43,15 @@ TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
 
+CURRENT_TMP=""
+cleanup_on_failure() {
+  local rc=$?
+  if [[ $rc -ne 0 && -n "$CURRENT_TMP" && -f "$CURRENT_TMP" ]]; then
+    rm -f "$CURRENT_TMP"
+  fi
+}
+trap cleanup_on_failure EXIT INT TERM
+
 backup_volume() {
   local volume_name="$1"
   local label="$2"
@@ -33,28 +61,27 @@ backup_volume() {
     return 0
   fi
 
-  local archive_file="$BACKUP_DIR/edulink_${label}_${TIMESTAMP}.tar.gz"
   echo "[$(date -Iseconds)] A arquivar volume '$volume_name'..."
-  docker run --rm \
-    -v "${volume_name}:/source:ro" \
-    -v "${BACKUP_DIR}:/backup" \
-    alpine:3.20 \
-    tar -czf "/backup/$(basename "$archive_file")" -C /source .
-
-  local target_file="$archive_file"
+  local target_file
   if [[ -n "${BACKUP_ENCRYPTION_KEY:-}" ]]; then
     if ! command -v openssl >/dev/null 2>&1; then
       echo "ERRO: openssl necessário quando BACKUP_ENCRYPTION_KEY está definido." >&2
-      rm -f "$archive_file"
       exit 1
     fi
-    local enc_file="${archive_file}.enc"
-    openssl enc -aes-256-cbc -pbkdf2 -salt -in "$archive_file" -out "$enc_file" -pass env:BACKUP_ENCRYPTION_KEY
-    rm -f "$archive_file"
-    chmod 600 "$enc_file"
-    target_file="$enc_file"
+    target_file="$BACKUP_DIR/edulink_${label}_${TIMESTAMP}.tar.gz.enc"
+    CURRENT_TMP="${target_file}.part"
+    docker run --rm -v "${volume_name}:/source:ro" alpine:3.20 tar -cz -C /source . \
+      | openssl enc -aes-256-cbc -pbkdf2 -salt -out "$CURRENT_TMP" -pass env:BACKUP_ENCRYPTION_KEY
+    mv "$CURRENT_TMP" "$target_file"
+    CURRENT_TMP=""
+    chmod 600 "$target_file"
   else
-    chmod 600 "$archive_file"
+    target_file="$BACKUP_DIR/edulink_${label}_${TIMESTAMP}.tar.gz"
+    CURRENT_TMP="${target_file}.part"
+    docker run --rm -v "${volume_name}:/source:ro" alpine:3.20 tar -cz -C /source . > "$CURRENT_TMP"
+    mv "$CURRENT_TMP" "$target_file"
+    CURRENT_TMP=""
+    chmod 600 "$target_file"
     echo "AVISO: BACKUP_ENCRYPTION_KEY não definida; arquivo '$label' guardado apenas comprimido (.tar.gz)." >&2
   fi
 

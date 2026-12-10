@@ -77,14 +77,28 @@ def _append_saft_header(root: ET.Element, issuer: dict, period_start: date, peri
     ET.SubElement(header, 'ProductVersion').text = '1.0'
 
 
+def _resolve_saft_customer_id(inv: AGTInvoice) -> str:
+    """
+    Isola identidades fiscais SAF-T entre subscrições B2B institucionais (school_id)
+    e aquisições B2B2C individuais de estudantes/docentes (USR-<academic_user_id>),
+    evitando que faturas com NIF 999999999 sobrescrevam o registo fiscal da escola.
+    """
+    if inv.payment_id and inv.payment.academic_user_id:
+        return f"USR-{inv.payment.academic_user_id}"
+    if inv.school_id:
+        return str(inv.school_id)
+    return inv.customer_nif or '999999999'
+
+
 def _append_saft_customers(root: ET.Element, invoices: list[AGTInvoice]) -> None:
     master_files = ET.SubElement(root, 'MasterFiles')
     seen_customers: set[str] = set()
     for inv in invoices:
-        cust_id = str(inv.school_id) if inv.school_id else inv.customer_nif
+        cust_id = _resolve_saft_customer_id(inv)
         if cust_id in seen_customers:
             continue
         seen_customers.add(cust_id)
+        is_individual = bool(inv.payment_id and inv.payment.academic_user_id)
         customer = ET.SubElement(master_files, 'Customer')
         ET.SubElement(customer, 'CustomerID').text = cust_id
         ET.SubElement(customer, 'AccountID').text = 'Desconhecido'
@@ -92,7 +106,9 @@ def _append_saft_customers(root: ET.Element, invoices: list[AGTInvoice]) -> None
         ET.SubElement(customer, 'CompanyName').text = inv.customer_name
         billing_addr = ET.SubElement(customer, 'BillingAddress')
         ET.SubElement(billing_addr, 'AddressDetail').text = (
-            inv.school.address if inv.school and inv.school.address else 'Angola'
+            'Angola'
+            if is_individual
+            else (inv.school.address if inv.school and inv.school.address else 'Angola')
         )
         ET.SubElement(billing_addr, 'City').text = (
             inv.school.province if inv.school and inv.school.province else 'Luanda'
@@ -127,7 +143,7 @@ def _append_saft_sales_invoices(root: ET.Element, invoices: list[AGTInvoice]) ->
         ET.SubElement(inv_el, 'InvoiceDate').text = local_dt.strftime('%Y-%m-%d')
         ET.SubElement(inv_el, 'InvoiceType').text = 'FT'
         ET.SubElement(inv_el, 'SystemEntryDate').text = local_dt.strftime('%Y-%m-%dT%H:%M:%S')
-        ET.SubElement(inv_el, 'CustomerID').text = str(inv.school_id) if inv.school_id else inv.customer_nif
+        ET.SubElement(inv_el, 'CustomerID').text = _resolve_saft_customer_id(inv)
 
         line = ET.SubElement(inv_el, 'Line')
         ET.SubElement(line, 'LineNumber').text = '1'

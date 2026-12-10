@@ -71,13 +71,39 @@ class ComplianceAPITests(TestCase):
         self.assertEqual(body['dossier']['processing_details']['data_subjects']['teachers'], 1)
         self.assertTrue(any('Google Workspace' in p for p in body['dossier']['processing_details']['international_transfers']))
 
-        # Submeter à APD e validar sincronização com School
-        sub_res = self.client.post(
+        # 1) Secretaria não pode auto-homologar approved=True (403)
+        forbidden_approve = self.client.post(
             f'/api/v1/compliance/dossiers/{dossier_id}/mark-submitted/',
             {'apd_reference_number': 'APD-PROC-2026-0412', 'approved': True},
             format='json',
         )
+        self.assertEqual(forbidden_approve.status_code, 403)
+        self.school.refresh_from_db()
+        self.assertFalse(self.school.apd_notified)
+
+        # 2) Secretaria regista protocolo de submissão (status=SUBMITTED, sem ativar selo público)
+        sub_res = self.client.post(
+            f'/api/v1/compliance/dossiers/{dossier_id}/mark-submitted/',
+            {'apd_reference_number': 'APD-PROC-2026-0412'},
+            format='json',
+        )
         self.assertEqual(sub_res.status_code, 200)
+        self.assertEqual(sub_res.json()['status'], APDDossier.Status.SUBMITTED)
+        self.school.refresh_from_db()
+        self.assertFalse(self.school.apd_notified)
+
+        # 3) PLATFORM_ADMIN homologa o dossiê (/ops) e ativa o selo público da escola
+        ops_user = get_user_model().objects.create_user(username='ops_apd', password='Password123!')
+        UserProfile.objects.create(user=ops_user, role=UserProfile.Role.PLATFORM_ADMIN)
+        ops_client = APIClient()
+        ops_client.force_authenticate(user=ops_user)
+        approve_res = ops_client.post(
+            f'/api/v1/compliance/dossiers/{dossier_id}/mark-submitted/',
+            {'apd_reference_number': 'APD-PROC-2026-0412', 'approved': True},
+            format='json',
+        )
+        self.assertEqual(approve_res.status_code, 200)
+        self.assertEqual(approve_res.json()['status'], APDDossier.Status.APPROVED)
         self.school.refresh_from_db()
         self.assertTrue(self.school.apd_notified)
         self.assertEqual(self.school.apd_dossier_number, 'APD-PROC-2026-0412')

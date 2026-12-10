@@ -80,7 +80,7 @@ class TestCloudIntegrationAPIView(APIView):
         try:
             provisioner = build_provisioner(integration, school)
             if integration.provider == CloudIntegration.Provider.GOOGLE:
-                info = provisioner.verify_connection(domain=school.domain)
+                info = provisioner.verify_connection(domain=school.domain or school.effective_site_host)
             else:
                 info = provisioner.verify_connection()
 
@@ -102,7 +102,8 @@ class TestCloudIntegrationAPIView(APIView):
                 detail=str(info),
             )
             return Response({'ok': True, 'integration_id': str(integration.id), 'details': info})
-        except ProvisioningError as exc:
+        except (ProvisioningError, ValueError) as exc:
+            retryable = getattr(exc, 'retryable', False)
             integration.sync_status = CloudIntegration.SyncStatus.ERROR
             integration.last_error_message = str(exc)
             integration.save(update_fields=['sync_status', 'last_error_message'])
@@ -114,7 +115,7 @@ class TestCloudIntegrationAPIView(APIView):
                 detail=str(exc),
             )
             return Response(
-                {'ok': False, 'error': str(exc), 'retryable': exc.retryable},
+                {'ok': False, 'error': str(exc), 'retryable': retryable},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

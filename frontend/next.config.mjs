@@ -16,10 +16,37 @@ function resolveBackendInternalOrigin() {
 
 const BACKEND_INTERNAL_URL = resolveBackendInternalOrigin();
 
+const SECURITY_HEADERS = [
+  {
+    key: 'X-Content-Type-Options',
+    value: 'nosniff',
+  },
+  {
+    key: 'X-Frame-Options',
+    value: 'SAMEORIGIN',
+  },
+  {
+    key: 'Referrer-Policy',
+    value: 'strict-origin-when-cross-origin',
+  },
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(self), microphone=(), geolocation=()',
+  },
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
   skipTrailingSlashRedirect: true,
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: SECURITY_HEADERS,
+      },
+    ];
+  },
   async rewrites() {
     return [
       {
@@ -40,11 +67,27 @@ const nextConfig = {
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: '**',
+        hostname: 'edulink.ao',
+      },
+      {
+        protocol: 'https',
+        hostname: '**.edulink.ao',
+      },
+      {
+        protocol: 'https',
+        hostname: '**.edu.ao',
+      },
+      {
+        protocol: 'https',
+        hostname: '**.r2.cloudflarestorage.com',
       },
       {
         protocol: 'http',
-        hostname: '**',
+        hostname: 'localhost',
+      },
+      {
+        protocol: 'http',
+        hostname: '127.0.0.1',
       },
     ],
   },

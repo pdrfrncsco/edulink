@@ -15,7 +15,7 @@ from apps.billing.models import (
     PLAN_CATALOG,
     SchoolSubscription,
 )
-from apps.billing.services.agt_invoicing import issue_agt_invoice
+from apps.billing.services.agt import issue_agt_invoice
 
 
 def _generate_payment_reference(payment_method: str) -> str:
@@ -100,9 +100,10 @@ def confirm_kwanza_payment(
             sub = SchoolSubscription.objects.select_for_update().get(id=locked_payment.subscription_id)
             plan_info = PLAN_CATALOG.get(sub.plan_code, {'duration_days': 365})
             duration = plan_info.get('duration_days', 365)
+            base_expiry = sub.expires_at if (sub.expires_at and sub.expires_at > now) else now
             sub.status = SchoolSubscription.Status.ACTIVE
-            sub.starts_at = now
-            sub.expires_at = now + timedelta(days=duration)
+            sub.starts_at = sub.starts_at or now
+            sub.expires_at = base_expiry + timedelta(days=duration)
             sub.save(update_fields=['status', 'starts_at', 'expires_at', 'updated_at'])
 
         if locked_payment.benefit_offer_id and locked_payment.academic_user_id:

@@ -1,4 +1,5 @@
 from urllib.parse import quote
+import uuid
 
 from django.conf import settings
 from rest_framework import status, viewsets
@@ -82,7 +83,11 @@ class IssuePassportTokenAPIView(APIView):
         else:
             if not requested_user_id:
                 return Response({'detail': 'user_id é obrigatório.'}, status=status.HTTP_400_BAD_REQUEST)
-            user = AcademicUser.objects.filter(id=requested_user_id).select_related('school').first()
+            try:
+                parsed_req_id = uuid.UUID(str(requested_user_id))
+            except (TypeError, ValueError):
+                return Response({'detail': 'user_id inválido (UUID esperado).'}, status=status.HTTP_400_BAD_REQUEST)
+            user = AcademicUser.objects.filter(id=parsed_req_id).select_related('school').first()
             if not user:
                 return Response({'detail': 'Utilizador não encontrado.'}, status=status.HTTP_404_NOT_FOUND)
             if not is_platform_admin(request.user) and str(user.school_id) != str(profile.school_id):
@@ -94,6 +99,11 @@ class IssuePassportTokenAPIView(APIView):
         if not user.school.is_active:
             return Response(
                 {'detail': 'A instituição associada encontra-se inativa na plataforma EduLink.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if not user.is_active:
+            return Response(
+                {'detail': 'O titular académico encontra-se inativo ou suspenso no directório.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
 

@@ -88,9 +88,16 @@ class Sprint2PassportVerifyBrandingDomainNullTests(TestCase):
     """Testes Sprint 2: verificação pública do Passaporte Digital com identidade visual, APD e domain=None."""
 
     def test_verify_passport_returns_school_branding_and_apd_metadata_for_demo_school(self):
-        from apps.directory.models import AcademicUser
-        from apps.passport.services.jwt_signer import generate_passport_token
+        from apps.directory.models import AcademicUser, Enrollment
+        from apps.passport.services.jwt_signer import (
+            PASSPORT_ISSUER,
+            PASSPORT_TOKEN_TYPE,
+            generate_passport_token,
+            get_jwt_secret,
+        )
         from apps.tenants.models import School
+        import jwt
+        import time
 
         school = School.objects.create(
             name='Colégio Esperança K12',
@@ -115,8 +122,21 @@ class Sprint2PassportVerifyBrandingDomainNullTests(TestCase):
             is_active=True,
         )
 
-        token = generate_passport_token(student)
+        # Estudante sem matrícula ativa não passa na verificação pública do Passaporte
         anon = APIClient()
+        no_enroll_token = generate_passport_token(student)
+        self.assertEqual(anon.get(f'/api/v1/passport/verify/?token={no_enroll_token}').status_code, 400)
+
+        # Com matrícula ativa o cartão é validado com branding e metadados APD
+        Enrollment.objects.create(
+            user=student,
+            school=school,
+            academic_year='2026/2027',
+            grade_class='12ª B',
+            status=Enrollment.Status.ACTIVE,
+        )
+
+        token = generate_passport_token(student)
         res = anon.get(f'/api/v1/passport/verify/?token={token}')
         self.assertEqual(res.status_code, 200)
         body = res.json()
@@ -128,4 +148,16 @@ class Sprint2PassportVerifyBrandingDomainNullTests(TestCase):
         self.assertEqual(info['institution_type'], School.InstitutionType.MED_K12)
         self.assertTrue(info['apd_notified'])
         self.assertEqual(info['apd_dossier_number'], 'APD-2026-0099')
+
+        # Token sem claim 'typ' ou com 'sub' não-UUID é rejeitado com 400 (nunca 500)
+        now = int(time.time())
+        no_typ = jwt.encode({'iss': PASSPORT_ISSUER, 'sub': str(student.id), 'exp': now + 600}, get_jwt_secret(), algorithm='HS256')
+        self.assertEqual(anon.get(f'/api/v1/passport/verify/?token={no_typ}').status_code, 400)
+
+        bad_sub = jwt.encode(
+            {'iss': PASSPORT_ISSUER, 'typ': PASSPORT_TOKEN_TYPE, 'sub': 'not-a-uuid', 'exp': now + 600},
+            get_jwt_secret(),
+            algorithm='HS256',
+        )
+        self.assertEqual(anon.get(f'/api/v1/passport/verify/?token={bad_sub}').status_code, 400)
 

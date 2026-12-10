@@ -152,7 +152,8 @@ class KwanzaPaymentViewSet(TenantScopedMixin, viewsets.ModelViewSet):
             return _apply_admin_school_filter(qs, self.request)
         profile = get_user_profile(user)
         if profile and profile.role == 'SCHOOL_SECRETARY' and profile.school_id:
-            return qs.filter(school_id=profile.school_id)
+            # Secretarias veem apenas pagamentos institucionais B2B da escola (nunca compras pessoais B2B2C de alunos/docentes)
+            return qs.filter(school_id=profile.school_id, academic_user__isnull=True)
         if profile and profile.academic_user_id:
             return qs.filter(academic_user_id=profile.academic_user_id)
         return qs.none()
@@ -214,6 +215,17 @@ class KwanzaPaymentViewSet(TenantScopedMixin, viewsets.ModelViewSet):
                 raise PermissionDenied(
                     'Pagamentos online (Multicaixa Express / KWiK) não estão ativos no portal desta instituição.'
                 )
+            allowed_roles = offer.partner.eligible_roles or ['STUDENT', 'TEACHER']
+            if academic_user.role not in allowed_roles:
+                raise PermissionDenied(
+                    f'Oferta exclusiva para perfis {", ".join(allowed_roles)}.'
+                )
+            if offer.requires_active_enrollment:
+                from apps.directory.models import Enrollment
+
+                latest_enrollment = academic_user.enrollments.order_by('-academic_year', '-created_at').first()
+                if not latest_enrollment or latest_enrollment.status != Enrollment.Status.ACTIVE:
+                    raise PermissionDenied('É necessária matrícula académica ativa para adquirir esta oferta.')
 
             payment = initiate_kwanza_payment(
                 amount_aoa=offer.price_aoa,
@@ -378,15 +390,24 @@ class KwanzaWebhookAPIView(APIView):
             })
 
         if event_status in (KwanzaPayment.Status.FAILED, KwanzaPayment.Status.EXPIRED):
-            payment.status = event_status
-            payment.webhook_payload = dict(request.data)
-            payment.save(update_fields=['status', 'webhook_payload', 'updated_at'])
-            return Response({'status': payment.status.lower()})
+            from django.db import transaction
+
+            with transaction.atomic():
+                locked_payment = KwanzaPayment.objects.select_for_update().get(pk=payment.pk)
+                if locked_payment.status == KwanzaPayment.Status.CONFIRMED:
+                    return Response({
+                        'status': 'already_confirmed',
+                        'payment_reference': locked_payment.reference,
+                    })
+                locked_payment.status = event_status
+                locked_payment.webhook_payload = dict(request.data)
+                locked_payment.save(update_fields=['status', 'webhook_payload', 'updated_at'])
+            return Response({'status': locked_payment.status.lower()})
 
         return Response({'detail': 'Estado de webhook não suportado.'}, status=status.HTTP_400_BAD_REQUEST)
 
 
-class AGTInvoiceViewSet(TenantScopedMixin, viewsets.ReadOnlyModelViewSet):
+class AGTInvoiceViewSet(viewsets.ReadOnlyModelViewSet):
     """Consulta, visualização HTML imprimível e exportação SAF-T (AO) de Faturas AGT."""
 
     queryset = AGTInvoice.objects.select_related('school', 'payment').all()
@@ -397,10 +418,19 @@ class AGTInvoiceViewSet(TenantScopedMixin, viewsets.ReadOnlyModelViewSet):
         if self.action == 'saft_export':
             # Ficheiro fiscal SAF-T (AO) pertence à contabilidade global da EduLink perante a AGT
             return [IsPlatformAdmin()]
-        return [IsPlatformAdminOrSchoolSecretary()]
+        return [IsAuthenticated()]
 
     def get_queryset(self):
-        return _apply_admin_school_filter(super().get_queryset(), self.request)
+        qs = super().get_queryset()
+        user = self.request.user
+        if is_platform_admin(user):
+            return _apply_admin_school_filter(qs, self.request)
+        profile = get_user_profile(user)
+        if profile and profile.role == 'SCHOOL_SECRETARY' and profile.school_id:
+            return qs.filter(school_id=profile.school_id, payment__academic_user__isnull=True)
+        if profile and profile.academic_user_id:
+            return qs.filter(payment__academic_user_id=profile.academic_user_id)
+        return qs.none()
 
     @action(detail=True, methods=['get'], url_path='html')
     def html_view(self, request, pk=None):

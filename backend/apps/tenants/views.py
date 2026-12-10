@@ -79,19 +79,19 @@ class SchoolViewSet(viewsets.ModelViewSet):
         return qs.filter(id=profile.school_id)
 
     def perform_create(self, serializer):
-        if is_platform_admin(self.request.user):
-            serializer.save()
-            return
-        profile = get_user_profile(self.request.user)
-        if profile and profile.school_id:
-            raise PermissionDenied('A sua conta já está vinculada a uma instituição.')
         school = serializer.save()
-        if profile:
-            profile.school = school
-            profile.save(update_fields=['school'])
+        record_audit_log(
+            actor=self.request.user,
+            school=school,
+            action='SCHOOL_CREATED_BY_ADMIN',
+            target_type='School',
+            target_id=str(school.id),
+            summary=f"Instituição '{school.name}' criada diretamente pelo Backoffice EduLink.",
+            metadata={'domain': school.domain, 'preview_slug': school.preview_slug},
+        )
 
     def get_permissions(self):
-        if self.action in ('toggle_active', 'destroy'):
+        if self.action in ('create', 'toggle_active', 'destroy'):
             return [IsPlatformAdmin()]
         return [IsPlatformAdminOrSchoolSecretary()]
 

@@ -31,6 +31,17 @@ class ERPConnectionSerializer(serializers.ModelSerializer):
     def get_webhook_path(self, obj):
         return f"/api/v1/erp-sync/webhook/{obj.provider.lower()}/{obj.id}/"
 
+    def validate_api_base_url(self, value):
+        raw = (value or '').strip()
+        if not raw:
+            return ''
+        from .services.polling import validate_outbound_erp_url
+
+        try:
+            return validate_outbound_erp_url(raw)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc)) from exc
+
     def create(self, validated_data):
         api_key = validated_data.pop('api_key', '')
         instance = ERPConnection(**validated_data)

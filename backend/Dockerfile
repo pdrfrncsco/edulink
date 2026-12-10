@@ -43,11 +43,11 @@ RUN mkdir -p /app/staticfiles /app/media /app/private_storage && \
 
 USER appuser
 
-RUN DEBUG=True python manage.py collectstatic --noinput
+RUN DEBUG=False python manage.py collectstatic --noinput
 
 EXPOSE 8000
 
 HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=3 \
-    CMD curl -f http://localhost:8000/health/ || exit 1
+    CMD curl -fsS -H "Host: localhost" http://localhost:8000/health/ || exit 1
 
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120"]

@@ -3,6 +3,9 @@ export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:800
 const ACCESS_KEY = 'edulink_access_token';
 const REFRESH_KEY = 'edulink_refresh_token';
 const USER_KEY = 'edulink_auth_user';
+const OFFLINE_PASSPORT_CACHE_KEY = 'edulink_offline_passport_cache';
+
+let refreshInFlight: Promise<string | null> | null = null;
 
 export interface AuthUser {
   id: number;
@@ -69,6 +72,7 @@ export function clearAuthSession(): void {
   localStorage.removeItem(ACCESS_KEY);
   localStorage.removeItem(REFRESH_KEY);
   localStorage.removeItem(USER_KEY);
+  localStorage.removeItem(OFFLINE_PASSPORT_CACHE_KEY);
 }
 
 async function fetchWithOptionalTimeout(
@@ -96,7 +100,7 @@ async function fetchWithOptionalTimeout(
   }
 }
 
-async function tryRefreshAccessToken(timeoutMs?: number): Promise<string | null> {
+async function performRefreshAccessToken(timeoutMs?: number): Promise<string | null> {
   if (typeof window === 'undefined') return null;
   const refresh = localStorage.getItem(REFRESH_KEY);
   if (!refresh) return null;
@@ -127,6 +131,16 @@ async function tryRefreshAccessToken(timeoutMs?: number): Promise<string | null>
   return null;
 }
 
+async function tryRefreshAccessToken(timeoutMs?: number): Promise<string | null> {
+  if (typeof window === 'undefined') return null;
+  if (!refreshInFlight) {
+    refreshInFlight = performRefreshAccessToken(timeoutMs).finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+}
+
 export async function authFetch(
   path: string,
   init: RequestInit & { timeoutMs?: number } = {}
@@ -155,14 +169,72 @@ export async function openProtectedDocument(path: string): Promise<void> {
   if (!res.ok) {
     throw new Error(`Não foi possível abrir o documento (HTTP ${res.status}).`);
   }
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  if (contentType.includes('text/html')) {
+    return openSandboxedHtmlResponse(res);
+  }
   const blob = await res.blob();
-  const contentType = res.headers.get('content-type') || blob.type || 'application/octet-stream';
-  const typedBlob = new Blob([blob], { type: contentType });
+  const safeType = contentType || blob.type || 'application/octet-stream';
+  const typedBlob = new Blob([blob], { type: safeType });
   const blobUrl = URL.createObjectURL(typedBlob);
   window.open(blobUrl, '_blank', 'noopener,noreferrer');
   setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
 }
 
+async function openSandboxedHtmlResponse(res: Response): Promise<void> {
+  const htmlText = await res.text();
+  // Remove quaisquer scripts inline residuais e isola em iframe sandboxed sem allow-same-origin
+  const strippedHtml = htmlText.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
+  const popup = window.open('about:blank', '_blank');
+  if (!popup) {
+    const fallbackBlob = new Blob([strippedHtml], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(fallbackBlob);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return;
+  }
+  const doc = popup.document;
+  doc.open();
+  doc.write(`<!DOCTYPE html>
+<html lang="pt-AO">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Visualização Segura de Documento — EduLink</title>
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; background: #f5f5f4; font-family: system-ui, sans-serif; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; background: #1c1917; color: #fafaf9; font-size: 13px; }
+    .toolbar button { background: #0f766e; color: #fff; border: 0; border-radius: 6px; padding: 6px 14px; font-weight: 600; cursor: pointer; }
+    iframe { width: 100%; height: calc(100% - 46px); border: 0; background: #fff; }
+    @media print { .toolbar { display: none; } iframe { height: 100%; } }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span>EduLink Angola — Visualizador Isolado</span>
+    <button type="button" id="edulink-print-btn">Imprimir / Guardar PDF</button>
+  </div>
+  <iframe id="edulink-sandbox-frame" sandbox="allow-modals" referrerpolicy="no-referrer"></iframe>
+</body>
+</html>`);
+  doc.close();
+  const frame = doc.getElementById('edulink-sandbox-frame') as HTMLIFrameElement | null;
+  if (frame) {
+    frame.srcdoc = strippedHtml;
+  }
+  const printBtn = doc.getElementById('edulink-print-btn');
+  if (printBtn) {
+    printBtn.addEventListener('click', () => {
+      popup.print();
+    });
+  }
+}
+
 export async function openProtectedHtml(path: string): Promise<void> {
-  return openProtectedDocument(path);
+  const normalizedPath = path.startsWith('/api/v1/') ? path.slice('/api/v1'.length) : path;
+  const res = await authFetch(normalizedPath);
+  if (!res.ok) {
+    throw new Error(`Não foi possível abrir o documento HTML (HTTP ${res.status}).`);
+  }
+  await openSandboxedHtmlResponse(res);
 }

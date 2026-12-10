@@ -179,6 +179,45 @@ class SchoolSerializer(serializers.ModelSerializer):
         model = School
         exclude = ['logo_file']
 
+    _ADMIN_ONLY_FIELDS = (
+        'is_active',
+        'apd_notified',
+        'apd_dossier_number',
+        'dns_status',
+        'google_status',
+        'microsoft_status',
+        'canva_status',
+        'enable_erp_sync',
+        'enable_benefits_club',
+        'enable_online_payments',
+    )
+
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get('request')
+        from apps.core.permissions import is_platform_admin
+
+        if not request or not is_platform_admin(request.user):
+            for field_name in self._ADMIN_ONLY_FIELDS:
+                if field_name in fields:
+                    fields[field_name].read_only = True
+        return fields
+
+    def validate_logo_url(self, value):
+        raw = (value or '').strip()
+        if not raw:
+            return ''
+        from django.conf import settings as dj_settings
+
+        allowed_prefixes = ('https://', '/media/', '/api/v1/')
+        if dj_settings.DEBUG:
+            allowed_prefixes = (*allowed_prefixes, 'http://')
+        if not raw.startswith(allowed_prefixes):
+            raise serializers.ValidationError(
+                'O URL do logótipo deve utilizar HTTPS ou um caminho interno /media/.'
+            )
+        return raw
+
     def to_representation(self, instance):
         data = super().to_representation(instance)
         data['logo_url'] = instance.effective_logo_url

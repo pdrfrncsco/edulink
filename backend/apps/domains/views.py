@@ -62,16 +62,17 @@ class DomainConfigurationViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         if not domain_config.records.exists():
             generate_dns_blueprint(domain_config)
 
-        service = CloudflareDNSService.for_domain_config(domain_config)
         try:
+            service = CloudflareDNSService.for_domain_config(domain_config)
             result = service.sync_domain_configuration(domain_config)
             return Response({'ok': True, 'domain': domain_config.school.domain, **result})
-        except CloudflareError as exc:
+        except (CloudflareError, ValueError) as exc:
+            retryable = getattr(exc, 'retryable', False)
             domain_config.registrar_status = DomainConfiguration.RegistrarStatus.ERROR
             domain_config.last_error = str(exc)
             domain_config.save(update_fields=['registrar_status', 'last_error'])
             return Response(
-                {'ok': False, 'error': str(exc), 'retryable': exc.retryable},
+                {'ok': False, 'error': str(exc), 'retryable': retryable},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

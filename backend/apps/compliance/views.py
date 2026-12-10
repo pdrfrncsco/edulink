@@ -69,22 +69,50 @@ class APDDossierViewSet(TenantScopedMixin, viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        approved = bool(request.data.get('approved', False))
-        dossier.apd_reference_number = ref_number
-        dossier.status = APDDossier.Status.APPROVED if approved else APDDossier.Status.SUBMITTED
-        dossier.submitted_at = dossier.submitted_at or timezone.now()
-        dossier.save(update_fields=['apd_reference_number', 'status', 'submitted_at'])
+        raw_approved = request.data.get('approved', False)
+        approved = raw_approved in (True, 'true', 'True', '1', 1)
+        admin_actor = is_platform_admin(request.user)
 
+        if approved and not admin_actor:
+            raise PermissionDenied(
+                'Apenas a equipa de operações EduLink (/ops) pode homologar o selo público APD.'
+            )
+
+        dossier.apd_reference_number = ref_number
+        dossier.submitted_at = dossier.submitted_at or timezone.now()
         school = dossier.school
-        school.apd_notified = True
-        school.apd_dossier_number = ref_number
-        school.save(update_fields=['apd_notified', 'apd_dossier_number'])
+
+        if approved and admin_actor:
+            dossier.status = APDDossier.Status.APPROVED
+            dossier.save(update_fields=['apd_reference_number', 'status', 'submitted_at', 'updated_at'])
+
+            school.apd_notified = True
+            school.apd_dossier_number = ref_number
+            school.save(update_fields=['apd_notified', 'apd_dossier_number', 'updated_at'])
+
+            from apps.tenants.services.audit import record_audit_log
+
+            record_audit_log(
+                actor=request.user,
+                school=school,
+                action='APD_DOSSIER_APPROVED',
+                target_type='APDDossier',
+                target_id=str(dossier.id),
+                summary=f"Selo APD homologado para {school.name} (Processo {ref_number}).",
+                metadata={'apd_reference_number': ref_number, 'status': dossier.status},
+            )
+            message = 'Dossiê APD homologado e selo público ativado no perfil oficial da escola.'
+        else:
+            dossier.status = APDDossier.Status.SUBMITTED
+            dossier.save(update_fields=['apd_reference_number', 'status', 'submitted_at', 'updated_at'])
+            message = 'Protocolo APD submetido com sucesso. Aguarda homologação pela equipa EduLink (/ops).'
 
         return Response({
-            'message': 'Submissão à APD registada e sincronizada no perfil oficial da escola.',
+            'message': message,
             'school_id': str(school.id),
             'apd_notified': school.apd_notified,
             'apd_dossier_number': school.apd_dossier_number,
+            'apd_reference_number': dossier.apd_reference_number,
             'status': dossier.status,
         })
 

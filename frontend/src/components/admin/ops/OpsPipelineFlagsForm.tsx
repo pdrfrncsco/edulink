@@ -19,6 +19,8 @@ export interface OpsPipelinePayload {
   google_status: SetupStage;
   microsoft_status: SetupStage;
   canva_status: SetupStage;
+  apd_notified: boolean;
+  apd_dossier_number: string;
   enable_erp_sync: boolean;
   enable_benefits_club: boolean;
   enable_online_payments: boolean;
@@ -50,6 +52,8 @@ export default function OpsPipelineFlagsForm({
   const [flagErp, setFlagErp] = useState(Boolean(selectedSchool.enable_erp_sync));
   const [flagBenefits, setFlagBenefits] = useState(Boolean(selectedSchool.enable_benefits_club));
   const [flagPayments, setFlagPayments] = useState(Boolean(selectedSchool.enable_online_payments));
+  const [apdNotified, setApdNotified] = useState(Boolean(selectedSchool.apd_notified));
+  const [apdDossierNo, setApdDossierNo] = useState(selectedSchool.apd_dossier_number || '');
 
   useEffect(() => {
     setOfficialDomain(selectedSchool.domain || '');
@@ -60,6 +64,8 @@ export default function OpsPipelineFlagsForm({
     setFlagErp(Boolean(selectedSchool.enable_erp_sync));
     setFlagBenefits(Boolean(selectedSchool.enable_benefits_club));
     setFlagPayments(Boolean(selectedSchool.enable_online_payments));
+    setApdNotified(Boolean(selectedSchool.apd_notified));
+    setApdDossierNo(selectedSchool.apd_dossier_number || '');
   }, [selectedSchool]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -70,6 +76,8 @@ export default function OpsPipelineFlagsForm({
       google_status: googleStatus,
       microsoft_status: microsoftStatus,
       canva_status: canvaStatus,
+      apd_notified: apdNotified,
+      apd_dossier_number: apdDossierNo.trim(),
       enable_erp_sync: flagErp,
       enable_benefits_club: flagBenefits,
       enable_online_payments: flagPayments,
@@ -199,6 +207,34 @@ export default function OpsPipelineFlagsForm({
             checked={flagPayments}
             onChange={setFlagPayments}
             label={<span className="text-xs font-semibold text-stone-800">Ativar Pagamentos Portal</span>}
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-center border-t border-stone-200 pt-3">
+        <FormField
+          id="ops-apd-dossier"
+          label="N.º Processo APD Homologado"
+          className="md:col-span-2"
+        >
+          {({ id, describedBy, invalid }) => (
+            <Input
+              id={id}
+              mono
+              invalid={invalid}
+              aria-describedby={describedBy}
+              value={apdDossierNo}
+              onChange={(e) => setApdDossierNo(e.target.value)}
+              placeholder="APD-PROC-2026-0412"
+            />
+          )}
+        </FormField>
+        <div className="pt-4">
+          <CheckboxField
+            id="ops-apd-notified"
+            checked={apdNotified}
+            onChange={setApdNotified}
+            label={<span className="text-xs font-semibold text-stone-800">Homologar Selo Público APD</span>}
           />
         </div>
       </div>

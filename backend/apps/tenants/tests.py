@@ -617,3 +617,53 @@ class Sprint2OnboardingPipelineDomainNullTests(TestCase):
             with self.assertRaises(ImproperlyConfigured):
                 build_private_document_storage()
 
+    def test_secretary_cannot_create_school_via_viewset_or_escalate_flags_or_inject_logo_url(self):
+        unlinked_user = get_user_model().objects.create_user(username='sec_unlinked', password='Password123!')
+        UserProfile.objects.create(user=unlinked_user, role=UserProfile.Role.SCHOOL_SECRETARY, school=None)
+        unlinked_client = APIClient()
+        unlinked_client.force_authenticate(user=unlinked_user)
+
+        create_res = unlinked_client.post(
+            '/api/v1/tenants/schools/',
+            {
+                'name': 'Escola Escalada',
+                'nif': '5408887771',
+                'alvara_med_mescti': 'ALV-ESC-1',
+                'contact_email': 'dir@escalada.ao',
+                'enable_erp_sync': True,
+                'enable_benefits_club': True,
+                'enable_online_payments': True,
+                'apd_notified': True,
+            },
+            format='json',
+        )
+        self.assertEqual(create_res.status_code, 403)
+
+        sec_client = APIClient()
+        sec_client.force_authenticate(user=self.secretary)
+        xss_logo = sec_client.patch(
+            f'/api/v1/tenants/schools/{self.school.id}/',
+            {'logo_url': 'javascript:alert(1)'},
+            format='json',
+        )
+        self.assertEqual(xss_logo.status_code, 400)
+
+        esc_patch = sec_client.patch(
+            f'/api/v1/tenants/schools/{self.school.id}/',
+            {
+                'apd_notified': True,
+                'apd_dossier_number': 'FAKE-APD',
+                'enable_erp_sync': True,
+                'enable_benefits_club': True,
+                'enable_online_payments': True,
+            },
+            format='json',
+        )
+        self.assertEqual(esc_patch.status_code, 200)
+        self.school.refresh_from_db()
+        self.assertFalse(self.school.apd_notified)
+        self.assertFalse(self.school.enable_erp_sync)
+        self.assertFalse(self.school.enable_benefits_club)
+        self.assertFalse(self.school.enable_online_payments)
+
+

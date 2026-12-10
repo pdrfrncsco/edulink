@@ -11,14 +11,22 @@ logger = logging.getLogger(__name__)
 
 def build_provisioner(integration, school):
     """Instancia o conector adequado (Google ou Microsoft) a partir das credenciais encriptadas."""
-    creds = integration.get_credentials()
+    try:
+        creds = integration.get_credentials()
+    except Exception as exc:
+        raise ProvisioningError(
+            f'Credenciais encriptadas inválidas ou corrompidas ({integration.provider}): {exc}',
+            provider=integration.provider,
+            retryable=False,
+        ) from exc
     if not isinstance(creds, dict):
         creds = {}
 
     if integration.provider == integration.Provider.GOOGLE:
+        target_host = school.domain or school.effective_site_host
         return GoogleWorkspaceProvisioner(
             service_account_info=creds,
-            admin_email=f"admin@{school.domain}",
+            admin_email=f"admin@{target_host}",
         )
     if integration.provider == integration.Provider.MICROSOFT:
         return Microsoft365Provisioner.from_credentials(creds)
@@ -166,6 +174,10 @@ def revoke_user_cloud_access_task(self, user_id: str, school_id: str, reason: st
 
     user.is_active = False
     user.save(update_fields=['is_active'])
+    profile = getattr(user, 'account_profile', None)
+    if profile and profile.user_id and profile.user.is_active:
+        profile.user.is_active = False
+        profile.user.save(update_fields=['is_active'])
 
     try:
         from apps.accounts.services.keycloak_service import KeycloakAdminService, KeycloakSyncError

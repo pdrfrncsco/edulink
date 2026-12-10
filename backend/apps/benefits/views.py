@@ -34,6 +34,22 @@ class BenefitPartnerViewSet(viewsets.ModelViewSet):
             return [IsAuthenticated()]
         return [IsPlatformAdmin()]
 
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if is_platform_admin(self.request.user):
+            return qs
+        profile = get_user_profile(self.request.user)
+        if not profile or not profile.school_id or not profile.school.enable_benefits_club:
+            return qs.none()
+        qs = qs.filter(is_active=True)
+        if profile.academic_user_id and profile.academic_user:
+            role = profile.academic_user.role
+            eligible_ids = [
+                p.id for p in qs if not p.eligible_roles or role in p.eligible_roles
+            ]
+            return qs.filter(id__in=eligible_ids)
+        return qs
+
     @action(detail=True, methods=['post'], url_path='rotate-api-key')
     def rotate_api_key(self, request, pk=None):
         """Gera uma nova chave de API do parceiro; restrito a administradores da plataforma."""
@@ -53,6 +69,22 @@ class BenefitOfferViewSet(viewsets.ModelViewSet):
         if self.action in ('list', 'retrieve'):
             return [IsAuthenticated()]
         return [IsPlatformAdmin()]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if is_platform_admin(self.request.user):
+            return qs
+        profile = get_user_profile(self.request.user)
+        if not profile or not profile.school_id or not profile.school.enable_benefits_club:
+            return qs.none()
+        qs = qs.filter(is_active=True, partner__is_active=True)
+        if profile.academic_user_id and profile.academic_user:
+            role = profile.academic_user.role
+            eligible_ids = [
+                offer.id for offer in qs if not offer.partner.eligible_roles or role in offer.partner.eligible_roles
+            ]
+            return qs.filter(id__in=eligible_ids)
+        return qs
 
 
 class PublicBenefitsShowcaseAPIView(generics.ListAPIView):
@@ -125,9 +157,9 @@ class BenefitCatalogAPIView(generics.ListAPIView):
         if is_platform_admin(self.request.user):
             return qs
         profile = get_user_profile(self.request.user)
-        if profile and profile.school and not profile.school.enable_benefits_club:
+        if not profile or not profile.school_id or not profile.school.enable_benefits_club:
             return qs.none()
-        if profile and profile.academic_user:
+        if profile.academic_user:
             role = profile.academic_user.role
             eligible_ids = [
                 offer.id for offer in qs if not offer.partner.eligible_roles or role in offer.partner.eligible_roles
@@ -231,20 +263,16 @@ class BenefitRedemptionViewSet(viewsets.ReadOnlyModelViewSet):
         if is_platform_admin(self.request.user):
             return qs
         profile = get_user_profile(self.request.user)
-        if not profile:
-            return qs.none()
-        if profile.school and not profile.school.enable_benefits_club:
+        if not profile or not profile.school_id or not profile.school.enable_benefits_club:
             return qs.none()
         if profile.academic_user_id:
             return qs.filter(user_id=profile.academic_user_id)
-        if profile.school_id:
-            return qs.filter(school_id=profile.school_id)
-        return qs.none()
+        return qs.filter(school_id=profile.school_id)
 
 
 def _validate_active_enrollment(academic_user, *, is_voucher: bool = False) -> Response | None:
     """Garante matrícula ativa para resgates ou validações POS que exigem vínculo ativo."""
-    latest = academic_user.enrollments.order_by('-created_at').first()
+    latest = academic_user.enrollments.order_by('-academic_year', '-created_at').first()
     if not latest:
         detail = (
             'Voucher exige matrícula ativa na instituição.'
@@ -335,34 +363,48 @@ class PartnerPOSVoucherVerifyAPIView(APIView):
         if not voucher_code:
             return Response({'detail': 'Indique o código do voucher.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        redemption = BenefitRedemption.objects.select_related(
-            'offer', 'partner', 'user', 'school'
-        ).filter(voucher_code=voucher_code, partner=partner).first()
-        if not redemption:
-            return Response(
-                {'detail': 'Voucher não encontrado para este parceiro.'},
-                status=status.HTTP_404_NOT_FOUND,
+        from django.db import transaction
+
+        with transaction.atomic():
+            redemption = (
+                BenefitRedemption.objects.select_for_update()
+                .select_related('offer', 'partner', 'user', 'school')
+                .filter(voucher_code=voucher_code, partner=partner)
+                .first()
             )
+            if not redemption:
+                return Response(
+                    {'detail': 'Voucher não encontrado para este parceiro.'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
 
-        if not redemption.user.is_active or not redemption.school.is_active:
-            return Response(
-                {'detail': 'Titular académico ou instituição inativa.'},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            if redemption.status == BenefitRedemption.Status.CANCELLED:
+                return Response(
+                    {'detail': 'Este voucher foi cancelado e não pode ser utilizado.'},
+                    status=status.HTTP_409_CONFLICT,
+                )
 
-        if redemption.offer.requires_active_enrollment:
-            enrollment_error = _validate_active_enrollment(redemption.user, is_voucher=True)
-            if enrollment_error:
-                return enrollment_error
+            if redemption.redeemed_in_store_at is not None or redemption.status == BenefitRedemption.Status.USED:
+                return Response(
+                    {'detail': 'Este voucher já foi utilizado anteriormente em loja.'},
+                    status=status.HTTP_409_CONFLICT,
+                )
 
-        if redemption.redeemed_in_store_at is not None:
-            return Response(
-                {'detail': 'Este voucher já foi utilizado anteriormente em loja.'},
-                status=status.HTTP_409_CONFLICT,
-            )
+            if not redemption.user.is_active or not redemption.school.is_active:
+                return Response(
+                    {'detail': 'Titular académico ou instituição inativa.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
 
-        redemption.redeemed_in_store_at = timezone.now()
-        redemption.save(update_fields=['redeemed_in_store_at'])
+            if redemption.offer.requires_active_enrollment:
+                enrollment_error = _validate_active_enrollment(redemption.user, is_voucher=True)
+                if enrollment_error:
+                    return enrollment_error
+
+            redemption.redeemed_in_store_at = timezone.now()
+            redemption.status = BenefitRedemption.Status.USED
+            redemption.save(update_fields=['redeemed_in_store_at', 'status', 'updated_at'])
+
         return Response(
             {'valid': True, 'redemption': BenefitRedemptionSerializer(redemption).data},
             status=status.HTTP_200_OK,

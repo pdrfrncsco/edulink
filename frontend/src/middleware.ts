@@ -11,6 +11,7 @@ const FALLBACK_ROOT_TO_ADMIN = process.env.NEXT_PUBLIC_ROOT_FALLBACK_ADMIN === '
 
 const LOCAL_ROOT_HOSTS = new Set(['localhost', '127.0.0.1']);
 const INFRA_SUBDOMAINS = new Set(['api', 'auth', 'sso', 'cdn', 'static', 'status']);
+const SAFE_HOSTNAME_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
 
 export const config = {
   matcher: [
@@ -31,19 +32,36 @@ function getNormalizedHost(req: NextRequest): string {
     'localhost';
   // Em cadeias de proxies (Nginx -> Caddy -> Next.js), usa o primeiro host
   const primaryHost = rawHost.split(',')[0].trim().toLowerCase();
-  return primaryHost.split(':')[0].replace(/\.$/, '');
+  const stripped = primaryHost.split(':')[0].replace(/\.$/, '');
+  if (!stripped || !SAFE_HOSTNAME_RE.test(stripped)) {
+    return 'localhost';
+  }
+  return stripped;
 }
 
-function rewritePreservingQuery(req: NextRequest, targetPathname: string, extraHeaders?: Record<string, string>) {
+function sanitizedNextHeaders(req: NextRequest, siteHost?: string): Headers {
+  const requestHeaders = new Headers(req.headers);
+  if (siteHost) {
+    requestHeaders.set('x-edulink-site-host', siteHost);
+  } else {
+    // Impede que um cliente externo falsifique x-edulink-site-host em rotas /sites/* diretas
+    requestHeaders.delete('x-edulink-site-host');
+  }
+  return requestHeaders;
+}
+
+function nextWithoutSpoofedSiteHost(req: NextRequest) {
+  return NextResponse.next({
+    request: { headers: sanitizedNextHeaders(req) },
+  });
+}
+
+function rewritePreservingQuery(req: NextRequest, targetPathname: string, siteHost?: string) {
   const rewriteUrl = req.nextUrl.clone();
   rewriteUrl.pathname = targetPathname;
-  const response = NextResponse.rewrite(rewriteUrl);
-  if (extraHeaders) {
-    Object.entries(extraHeaders).forEach(([key, value]) => {
-      response.headers.set(key, value);
-    });
-  }
-  return response;
+  return NextResponse.rewrite(rewriteUrl, {
+    request: { headers: sanitizedNextHeaders(req, siteHost) },
+  });
 }
 
 function normalizePrefixedPath(pathname: string, prefix: '/admin' | '/ops' | '/portal'): string {
@@ -64,15 +82,21 @@ export default function middleware(req: NextRequest) {
     pathname.startsWith('/consent') ||
     pathname.startsWith('/parceiro')
   ) {
-    return NextResponse.next();
+    return nextWithoutSpoofedSiteHost(req);
   }
 
   // 2. Normalização canónica de "www." (evita falha de lookup no banco de dados)
   if (hostname.startsWith('www.')) {
     const apexHost = hostname.slice(4);
-    const redirectUrl = req.nextUrl.clone();
-    redirectUrl.host = apexHost;
-    return NextResponse.redirect(redirectUrl, 308);
+    if (apexHost && SAFE_HOSTNAME_RE.test(apexHost)) {
+      const redirectUrl = req.nextUrl.clone();
+      redirectUrl.hostname = apexHost;
+      const isLocal = apexHost === 'localhost' || apexHost.endsWith('.localhost');
+      if (!isLocal) {
+        redirectUrl.port = '';
+      }
+      return NextResponse.redirect(redirectUrl, 308);
+    }
   }
 
   // Identificação estrita dos hosts da infraestrutura EduLink
@@ -88,7 +112,7 @@ export default function middleware(req: NextRequest) {
   if (hostname.endsWith(`.${ROOT_DOMAIN}`)) {
     const sub = hostname.slice(0, -(ROOT_DOMAIN.length + 1));
     if (INFRA_SUBDOMAINS.has(sub)) {
-      return NextResponse.next();
+      return nextWithoutSpoofedSiteHost(req);
     }
   }
 
@@ -97,7 +121,7 @@ export default function middleware(req: NextRequest) {
   const isPlatformSurfaceHost = isRootHost || isOpsHost || isAdminHost || isPortalHost;
   if (isPlatformSurfaceHost) {
     if (pathname === '/sites' || pathname.startsWith('/sites/')) {
-      return NextResponse.next();
+      return nextWithoutSpoofedSiteHost(req);
     }
     for (const prefix of ['/ops', '/admin', '/portal'] as const) {
       if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
@@ -127,14 +151,12 @@ export default function middleware(req: NextRequest) {
       return rewritePreservingQuery(req, '/admin');
     }
     // Serve a Landing Page pública em src/app/page.tsx (ou rotas raiz da plataforma)
-    return NextResponse.next();
+    return nextWithoutSpoofedSiteHost(req);
   }
 
   // 9. Sites Institucionais Multi-tenant:
   //    - Demonstração instantânea: colegio-esperanca.edulink.ao ou colegio.localhost
   //    - Domínio oficial da escola: colegio-esperanca.edu.ao (ou .co.ao / .com)
   const suffix = pathname === '/' ? '' : pathname;
-  return rewritePreservingQuery(req, `/sites/${hostname}${suffix}`, {
-    'x-edulink-site-host': hostname,
-  });
+  return rewritePreservingQuery(req, `/sites/${hostname}${suffix}`, hostname);
 }
